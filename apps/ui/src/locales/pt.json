@@ -342,5 +342,6 @@
  "Simulated": "Simulada",
  "Recording": "Gravação",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Não foi possível salvar a gravação: {detail}. Ela é mantida enquanto o app estiver aberto.",
- "An unfinished recording was recovered. Open it under Recordings.": "Uma gravação inacabada foi recuperada. Abra-a em “Gravações”."
+ "An unfinished recording was recovered. Open it under Recordings.": "Uma gravação inacabada foi recuperada. Abra-a em “Gravações”.",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "A fonte só envia leituras rápidas enquanto o painel está bloqueado: cerca de duas vezes por segundo, em vez de a cada 2 segundos."
 }

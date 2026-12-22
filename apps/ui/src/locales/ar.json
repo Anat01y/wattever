@@ -342,5 +342,6 @@
  "Simulated": "مُحاكى",
  "Recording": "تسجيل",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "تعذّر حفظ التسجيل: {detail}. سيبقى متاحًا ما دام التطبيق مفتوحًا.",
- "An unfinished recording was recovered. Open it under Recordings.": "استُعيد تسجيل غير مكتمل. افتحه من «التسجيلات»."
+ "An unfinished recording was recovered. Open it under Recordings.": "استُعيد تسجيل غير مكتمل. افتحه من «التسجيلات».",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "لا يرسل مزود الطاقة قراءات سريعة إلا واللوحة مقفلة: نحو مرتين في الثانية بدلًا من كل ثانيتين."
 }

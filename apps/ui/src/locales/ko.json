@@ -342,5 +342,6 @@
  "Simulated": "시뮬레이션",
  "Recording": "기록",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "기록을 저장할 수 없습니다: {detail}. 앱이 열려 있는 동안에는 유지됩니다.",
- "An unfinished recording was recovered. Open it under Recordings.": "완료되지 않은 기록을 복구했습니다. ‘기록’에서 여세요."
+ "An unfinished recording was recovered. Open it under Recordings.": "완료되지 않은 기록을 복구했습니다. ‘기록’에서 여세요.",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "전원 장치는 패널이 잠겨 있을 때만 측정값을 빠르게 보냅니다. 2초마다가 아니라 초당 약 두 번입니다."
 }

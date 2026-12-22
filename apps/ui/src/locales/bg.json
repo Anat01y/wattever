@@ -342,5 +342,6 @@
  "Simulated": "Симулация",
  "Recording": "Запис",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Записът не можа да бъде запазен: {detail}. Пази се, докато приложението е отворено.",
- "An unfinished recording was recovered. Open it under Recordings.": "Възстановен е незавършен запис. Отворете го в „Записи“."
+ "An unfinished recording was recovered. Open it under Recordings.": "Възстановен е незавършен запис. Отворете го в „Записи“.",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Захранващият блок изпраща бързи показания само докато панелът е заключен: около два пъти в секунда вместо на всеки 2 секунди."
 }

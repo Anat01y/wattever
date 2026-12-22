@@ -342,5 +342,6 @@
  "Simulated": "Simuleret",
  "Recording": "Optagelse",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Optagelsen kunne ikke gemmes: {detail}. Den beholdes, så længe appen er åben.",
- "An unfinished recording was recovered. Open it under Recordings.": "En ufærdig optagelse blev gendannet. Åbn den under Optagelser."
+ "An unfinished recording was recovered. Open it under Recordings.": "En ufærdig optagelse blev gendannet. Åbn den under Optagelser.",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Strømforsyningen sender kun hurtige målinger, mens panelet er låst: cirka to gange i sekundet i stedet for hvert 2. sekund."
 }

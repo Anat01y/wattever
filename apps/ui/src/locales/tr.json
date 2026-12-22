@@ -342,5 +342,6 @@
  "Simulated": "Simülasyon",
  "Recording": "Kayıt",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Kayıt saklanamadı: {detail}. Uygulama açık olduğu sürece tutulur.",
- "An unfinished recording was recovered. Open it under Recordings.": "Tamamlanmamış bir kayıt kurtarıldı. “Kayıtlar” sekmesinde açabilirsiniz."
+ "An unfinished recording was recovered. Open it under Recordings.": "Tamamlanmamış bir kayıt kurtarıldı. “Kayıtlar” sekmesinde açabilirsiniz.",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Güç kaynağı, ölçümleri yalnızca panel kilitliyken hızlı gönderir: 2 saniyede bir yerine saniyede yaklaşık iki kez."
 }

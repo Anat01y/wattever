@@ -342,5 +342,6 @@
  "Simulated": "シミュレーション",
  "Recording": "記録",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "記録を保存できませんでした：{detail}。アプリを開いている間は保持されます。",
- "An unfinished recording was recovered. Open it under Recordings.": "未完了の記録を復元しました。「記録」で開けます。"
+ "An unfinished recording was recovered. Open it under Recordings.": "未完了の記録を復元しました。「記録」で開けます。",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "電源装置が測定値を高速で送るのは、パネルのロック中だけです。2 秒ごとではなく、毎秒約 2 回になります。"
 }

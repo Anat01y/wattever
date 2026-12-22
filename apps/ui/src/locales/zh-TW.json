@@ -342,5 +342,6 @@
  "Simulated": "模擬",
  "Recording": "紀錄",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "無法儲存紀錄：{detail}。App 開啟期間會保留該紀錄。",
- "An unfinished recording was recovered. Open it under Recordings.": "已復原一筆未完成的紀錄。可在「紀錄」中開啟。"
+ "An unfinished recording was recovered. Open it under Recordings.": "已復原一筆未完成的紀錄。可在「紀錄」中開啟。",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "只有在面板鎖定時，電源供應器才會快速傳送讀數：每秒約兩次，而非每 2 秒一次。"
 }

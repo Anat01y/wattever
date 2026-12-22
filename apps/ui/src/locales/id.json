@@ -342,5 +342,6 @@
  "Simulated": "Simulasi",
  "Recording": "Rekaman",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Rekaman tidak dapat disimpan: {detail}. Rekaman dipertahankan selama aplikasi terbuka.",
- "An unfinished recording was recovered. Open it under Recordings.": "Rekaman yang belum selesai telah dipulihkan. Buka di “Rekaman”."
+ "An unfinished recording was recovered. Open it under Recordings.": "Rekaman yang belum selesai telah dipulihkan. Buka di “Rekaman”.",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Catu daya hanya mengirim pembacaan cepat selama panel terkunci: sekitar dua kali per detik, bukan setiap 2 detik."
 }

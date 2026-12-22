@@ -342,5 +342,6 @@
  "Simulated": "Simulato",
  "Recording": "Tracciato",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Impossibile salvare il tracciato: {detail}. Viene conservato finché l’app è aperta.",
- "An unfinished recording was recovered. Open it under Recordings.": "È stato recuperato un tracciato incompleto. Aprilo in “Tracciati”."
+ "An unfinished recording was recovered. Open it under Recordings.": "È stato recuperato un tracciato incompleto. Aprilo in “Tracciati”.",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "L’alimentatore invia letture rapide solo mentre il pannello è bloccato: circa due volte al secondo invece di ogni 2 secondi."
 }

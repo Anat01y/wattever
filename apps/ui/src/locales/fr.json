@@ -342,5 +342,6 @@
  "Simulated": "Simulé",
  "Recording": "Relevé",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Le relevé n’a pas pu être sauvegardé : {detail}. Il est conservé tant que l’app est ouverte.",
- "An unfinished recording was recovered. Open it under Recordings.": "Un relevé inachevé a été récupéré. Ouvrez-le dans « Relevés »."
+ "An unfinished recording was recovered. Open it under Recordings.": "Un relevé inachevé a été récupéré. Ouvrez-le dans « Relevés ».",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "L’alimentation n’envoie des mesures rapides que lorsque la façade est verrouillée : environ deux fois par seconde au lieu de toutes les 2 secondes."
 }

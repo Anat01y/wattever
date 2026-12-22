@@ -342,5 +342,6 @@
  "Simulated": "Symulowane",
  "Recording": "Nagranie",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Nie udało się zapisać nagrania: {detail}. Zostanie zachowane, dopóki aplikacja jest otwarta.",
- "An unfinished recording was recovered. Open it under Recordings.": "Odzyskano niedokończone nagranie. Otworzysz je na karcie Nagrania."
+ "An unfinished recording was recovered. Open it under Recordings.": "Odzyskano niedokończone nagranie. Otworzysz je na karcie Nagrania.",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Zasilacz wysyła szybkie odczyty tylko wtedy, gdy panel jest zablokowany: około dwóch razy na sekundę zamiast co 2 sekundy."
 }

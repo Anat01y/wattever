@@ -342,5 +342,6 @@
  "Simulated": "Симуляція",
  "Recording": "Запис",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Не вдалося зберегти запис: {detail}. Він зберігається, поки застосунок відкрито.",
- "An unfinished recording was recovered. Open it under Recordings.": "Незавершений запис відновлено. Відкрийте його на вкладці «Записи»."
+ "An unfinished recording was recovered. Open it under Recordings.": "Незавершений запис відновлено. Відкрийте його на вкладці «Записи».",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Блок живлення часто надсилає покази, лише поки панель заблокована: приблизно двічі на секунду, а не кожні 2 секунди."
 }

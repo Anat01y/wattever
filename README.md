@@ -14,7 +14,7 @@ Unofficial open-source software. Not affiliated with or endorsed by FNIRSI.
 - **Automate:** holds, ramps, sweeps and loops with stop conditions, saved and shared as files
 - **Charge:** Li-ion, LiFePO4, lead-acid and NiMH, with checks before and limits during the charge
 - **Protect:** safe limits for your project, alarms for trips and lost connections, and a bench view readable from across the room
-- **Languages:** 31, including Arabic, Persian and Hebrew from right to left. It follows your device, or choose one on the first screen or in Settings
+- **Languages:** 31, including Arabic, Persian and Hebrew from right to left. It follows your device, or choose one in Settings
 - **Command line:** status, setpoints, output, protections, presets, programs and CSV logging
 
 ## Where it runs
@@ -27,7 +27,7 @@ Unofficial open-source software. Not affiliated with or endorsed by FNIRSI.
 
 Use the supply's **micro-USB** port for data. Its USB-C port only supplies power.
 
-**The supply's own buttons and knob are locked while WattEver is connected.** To keep them working, turn on "Keep the front panel usable while connected" in Settings; readings then arrive every 2 seconds.
+**The supply's own buttons and knob are locked while WattEver is connected.** The supply only sends readings about twice a second while its panel is locked. To keep the buttons and knob working, turn on "Keep the front panel usable while connected" in Settings; readings then arrive every 2 seconds.
 
 The Mac app is not notarized, so macOS warns the first time: open System Settings, Privacy & Security, and choose Open Anyway. On Linux, your user needs access to serial ports, usually through the `dialout` group.
 

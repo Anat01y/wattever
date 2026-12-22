@@ -342,5 +342,6 @@
  "Simulated": "Simulerad",
  "Recording": "Inspelning",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Inspelningen kunde inte sparas: {detail}. Den finns kvar så länge appen är öppen.",
- "An unfinished recording was recovered. Open it under Recordings.": "En oavslutad inspelning har återställts. Öppna den under Inspelningar."
+ "An unfinished recording was recovered. Open it under Recordings.": "En oavslutad inspelning har återställts. Öppna den under Inspelningar.",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Nätaggregatet skickar bara snabba mätvärden medan panelen är låst: ungefär två gånger i sekunden i stället för var 2:a sekund."
 }

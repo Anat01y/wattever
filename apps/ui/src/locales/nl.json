@@ -342,5 +342,6 @@
  "Simulated": "Gesimuleerd",
  "Recording": "Opname",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "De opname kon niet worden bewaard: {detail}. Die blijft beschikbaar zolang de app open is.",
- "An unfinished recording was recovered. Open it under Recordings.": "Een onvoltooide opname is hersteld. Open die onder Opnamen."
+ "An unfinished recording was recovered. Open it under Recordings.": "Een onvoltooide opname is hersteld. Open die onder Opnamen.",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "De voeding stuurt alleen snelle meetwaarden zolang het paneel vergrendeld is: ongeveer twee keer per seconde in plaats van elke 2 seconden."
 }

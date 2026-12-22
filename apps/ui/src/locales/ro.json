@@ -342,5 +342,6 @@
  "Simulated": "Simulat",
  "Recording": "Înregistrare",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Înregistrarea nu a putut fi salvată: {detail}. Se păstrează cât timp aplicația este deschisă.",
- "An unfinished recording was recovered. Open it under Recordings.": "A fost recuperată o înregistrare neterminată. Deschideți-o din Înregistrări."
+ "An unfinished recording was recovered. Open it under Recordings.": "A fost recuperată o înregistrare neterminată. Deschideți-o din Înregistrări.",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Sursa trimite valori rapide doar cât timp panoul este blocat: de aproximativ două ori pe secundă, în loc de la fiecare 2 secunde."
 }

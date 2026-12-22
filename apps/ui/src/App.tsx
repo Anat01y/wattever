@@ -248,14 +248,13 @@ function Welcome({ connecting, onSettings }: { connecting: boolean; onSettings: 
       {!usbSupport && <p className="note">{t('This browser can’t reach USB devices. Use Chrome, Edge or Firefox on a computer, or try the simulator here.')}</p>}
       {!keepPanel() && (
         <div className="warning">
-          <p><strong>{t('The supply’s front panel is locked while WattEver is connected.')}</strong> {t('Its buttons and knob won’t respond. You can change this in Settings.')}</p>
+          <p><strong>{t('The supply’s front panel is locked while WattEver is connected.')}</strong> {t('The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.')} {t('Its buttons and knob won’t respond. You can change this in Settings.')}</p>
           <button onClick={onSettings}>{t('Open Settings')}</button>
         </div>
       )}
       <p className="note">{t('Use the micro-USB data port; the USB-C port only supplies power.')}</p>
       <p className="note">{t('Connecting a battery to the output? Read the Safety page first.')}</p>
       <p className="note">{t('Unofficial, open-source software. Not affiliated with FNIRSI.')}</p>
-      <LanguagePicker />
       <ThemePicker />
     </div>
   );
@@ -290,7 +289,7 @@ function Control({ s, onBench, onSettings }: { s: Snapshot; onBench: () => void;
         </div>
         {s.output && <p className="note">{t('The output is on, so a preset applies to your load at once.')}</p>}
         {!isRemote && !app.device.panelMode && !app.simulated && (
-          <p className="note">{t('The supply’s front panel is locked.')} <button className="link" onClick={onSettings}>{t('Change in Settings')}</button></p>
+          <p className="note">{t('The supply’s front panel is locked.')} {t('The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.')} <button className="link" onClick={onSettings}>{t('Change in Settings')}</button></p>
         )}
         <dl>
           <div><dt>{t('Trips above')}</dt><dd><bdi>{+s.protections.ovp.toFixed(2)} V, {+s.protections.ocp.toFixed(2)} A</bdi></dd></div>

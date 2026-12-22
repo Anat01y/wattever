@@ -342,5 +342,6 @@
  "Simulated": "सिम्युलेटेड",
  "Recording": "रिकॉर्डिंग",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "रिकॉर्डिंग सहेजी नहीं जा सकी: {detail}। ऐप खुला रहने तक यह रखी जाएगी।",
- "An unfinished recording was recovered. Open it under Recordings.": "एक अधूरी रिकॉर्डिंग रिकवर की गई। इसे “रिकॉर्डिंग” में खोलें।"
+ "An unfinished recording was recovered. Open it under Recordings.": "एक अधूरी रिकॉर्डिंग रिकवर की गई। इसे “रिकॉर्डिंग” में खोलें।",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "सप्लाई तेज़ रीडिंग केवल पैनल लॉक रहने पर भेजती है: हर 2 सेकंड के बजाय हर सेकंड लगभग दो बार।"
 }

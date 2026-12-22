@@ -342,5 +342,6 @@
  "Simulated": "Simulováno",
  "Recording": "Záznam",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Záznam se nepodařilo uložit: {detail}. Zůstane zachován, dokud je aplikace otevřená.",
- "An unfinished recording was recovered. Open it under Recordings.": "Nedokončený záznam byl obnoven. Otevřete ho na kartě Záznamy."
+ "An unfinished recording was recovered. Open it under Recordings.": "Nedokončený záznam byl obnoven. Otevřete ho na kartě Záznamy.",
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Zdroj posílá rychlé hodnoty, jen když je panel uzamčený: asi dvakrát za sekundu místo každé 2 sekundy."
 }
