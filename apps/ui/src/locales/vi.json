@@ -343,5 +343,8 @@
  "Recording": "Bản ghi",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Không thể lưu bản ghi: {detail}. Bản ghi được giữ lại trong khi ứng dụng còn mở.",
  "An unfinished recording was recovered. Open it under Recordings.": "Đã khôi phục một bản ghi chưa hoàn tất. Mở trong “Bản ghi”.",
- "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Bộ nguồn chỉ gửi số đo nhanh khi mặt trước bị khóa: khoảng hai lần mỗi giây thay vì mỗi 2 giây."
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Bộ nguồn chỉ gửi số đo nhanh khi mặt trước bị khóa: khoảng hai lần mỗi giây thay vì mỗi 2 giây.",
+ "This is above 1C, the usual limit.": "Mức này cao hơn 1C, giới hạn thông thường.",
+ "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Sạc ở {rate} có thể làm pin quá nóng, hư hỏng hoặc gây cháy. Chỉ tiếp tục nếu bảng thông số của pin cho phép dòng sạc {current}. Hãy tự theo dõi nhiệt độ pin: ứng dụng này không đo được.",
+ "The datasheet allows this current, and I accept the risk": "Bảng thông số cho phép dòng này và tôi chấp nhận rủi ro"
 }

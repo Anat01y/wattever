@@ -110,6 +110,19 @@ describe('charging', () => {
     expect(planCharge({ chemistry: 'nimh', cells: 4, capacityAh: 2, chargeAmps: 0.2 }, 19.5).cutoffAmps).toBeNull();
   });
 
+  it('charges faster than 1C only once accepted, only lithium, and never a nearly empty cell', () => {
+    const pack = { chemistry: 'li-ion', cells: 1, capacityAh: 1, chargeAmps: 2 } as const;
+    expect(() => planCharge(pack, 19.5)).toThrow('at most 1.00 A');
+    expect(planCharge({ ...pack, allowFast: true }, 19.5)).toMatchObject({ current: 2, voltage: 4.2, minPackVolts: 3, maxAmpHours: 1.2, maxSeconds: 7200 });
+    expect(planCharge({ ...pack, chemistry: 'lifepo4', cells: 2, allowFast: true }, 19.5).minPackVolts).toBe(5);
+    expect(planCharge({ ...pack, chargeAmps: 1, allowFast: true }, 19.5).minPackVolts).toBe(2.5);
+    expect(() => planCharge({ ...pack, capacityAh: 0.5, chargeAmps: 2.6, allowFast: true }, 19.5)).toThrow('at most 2.50 A');
+    expect(() => planCharge({ ...pack, chargeAmps: 5.2, allowFast: true }, 19.5)).toThrow(/at most 5.1 A/);
+    for (const [chemistry, most] of [['nimh', '0.10'], ['lead-acid', '0.30']] as const) {
+      expect(() => planCharge({ ...pack, chemistry, allowFast: true }, 19.5)).toThrow(`at most ${most} A`);
+    }
+  });
+
   it('charges a cell through CC and CV, then turns off', async () => {
     const { supply, device, clock, signal } = await rig(cell(0.3));
     const phases: string[] = [];
@@ -118,6 +131,17 @@ describe('charging', () => {
     expect(phases).toEqual(['checking', 'charging', 'topping up']);
     expect(supply.load.kind === 'battery' && supply.load.charge).toBeGreaterThan(0.98);
     expect(supply.output).toBe(false);
+  }, 20_000);
+
+  it('runs an accepted 2C charge to full, and refuses it for a nearly empty cell', async () => {
+    const fast = { ...liIon, chargeAmps: 0.4, allowFast: true };
+    const full = await rig(cell(0.4));
+    expect(await runCharge(full.device, planCharge(fast, 19.5), full.signal, { clock: full.clock })).toEqual({ reason: 'full' });
+    expect(full.supply.load.kind === 'battery' && full.supply.load.charge).toBeGreaterThan(0.95);
+    expect(full.supply.output).toBe(false);
+    const empty = await rig({ ...cell(0), emptyVolts: 2.7 });
+    await expect(runCharge(empty.device, planCharge(fast, 19.5), empty.signal, { clock: empty.clock })).rejects.toThrow(/below the safe minimum of 3 V/);
+    expect(empty.supply.output).toBe(false);
   }, 20_000);
 
   it.each([

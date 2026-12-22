@@ -343,5 +343,8 @@
  "Recording": "Înregistrare",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Înregistrarea nu a putut fi salvată: {detail}. Se păstrează cât timp aplicația este deschisă.",
  "An unfinished recording was recovered. Open it under Recordings.": "A fost recuperată o înregistrare neterminată. Deschideți-o din Înregistrări.",
- "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Sursa trimite valori rapide doar cât timp panoul este blocat: de aproximativ două ori pe secundă, în loc de la fiecare 2 secunde."
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Sursa trimite valori rapide doar cât timp panoul este blocat: de aproximativ două ori pe secundă, în loc de la fiecare 2 secunde.",
+ "This is above 1C, the usual limit.": "Depășește 1C, limita obișnuită.",
+ "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Încărcarea la {rate} poate supraîncălzi bateria, o poate deteriora sau poate provoca un incendiu. Continuați numai dacă fișa ei tehnică permite un curent de încărcare de {current}. Supravegheați singur temperatura: această aplicație nu o poate vedea.",
+ "The datasheet allows this current, and I accept the risk": "Fișa tehnică permite acest curent și accept riscul"
 }

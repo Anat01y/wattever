@@ -259,10 +259,12 @@ export type Chemistry = 'li-ion' | 'li-ion-hv' | 'lifepo4' | 'lead-acid' | 'nimh
 
 export const CHEMISTRIES: Record<Chemistry, {
   label: string; cellVolts: number; minCellVolts: number; nominalCellVolts: number; maxC: number; defaultC: number;
+  /** Set where a cell can be made for more than `maxC`. A nearly empty cell must not be charged that fast. */
+  fast?: { maxC: number; minCellVolts: number };
 }> = {
-  'li-ion': { label: 'Li-ion / LiPo (4.20 V)', cellVolts: 4.2, minCellVolts: 2.5, nominalCellVolts: 3.7, maxC: 1, defaultC: 0.5 },
-  'li-ion-hv': { label: 'Li-ion HV (4.35 V)', cellVolts: 4.35, minCellVolts: 2.5, nominalCellVolts: 3.8, maxC: 1, defaultC: 0.5 },
-  'lifepo4': { label: 'LiFePO4 (3.65 V)', cellVolts: 3.65, minCellVolts: 2.0, nominalCellVolts: 3.2, maxC: 1, defaultC: 0.5 },
+  'li-ion': { label: 'Li-ion / LiPo (4.20 V)', cellVolts: 4.2, minCellVolts: 2.5, nominalCellVolts: 3.7, maxC: 1, defaultC: 0.5, fast: { maxC: 5, minCellVolts: 3 } },
+  'li-ion-hv': { label: 'Li-ion HV (4.35 V)', cellVolts: 4.35, minCellVolts: 2.5, nominalCellVolts: 3.8, maxC: 1, defaultC: 0.5, fast: { maxC: 5, minCellVolts: 3 } },
+  'lifepo4': { label: 'LiFePO4 (3.65 V)', cellVolts: 3.65, minCellVolts: 2.0, nominalCellVolts: 3.2, maxC: 1, defaultC: 0.5, fast: { maxC: 5, minCellVolts: 2.5 } },
   'lead-acid': { label: 'Lead-acid (2.40 V)', cellVolts: 2.4, minCellVolts: 1.75, nominalCellVolts: 2, maxC: 0.3, defaultC: 0.1 },
   // Without a cell temperature sensor, only a slow timed charge is safe for NiMH.
   'nimh': { label: 'NiMH (slow, timed)', cellVolts: 1.55, minCellVolts: 0.9, nominalCellVolts: 1.2, maxC: 0.1, defaultC: 0.1 },
@@ -273,6 +275,8 @@ export interface ChargeSettings {
   cells: number;
   capacityAh: number;
   chargeAmps: number;
+  /** The user confirmed that this battery is made for more than the usual current. */
+  allowFast?: boolean;
 }
 
 export interface ChargePlan {
@@ -284,6 +288,14 @@ export interface ChargePlan {
   minPackVolts: number;
 }
 
+const above = (amps: number, limit: number) => amps > limit * 1.001;
+
+/** Whether this current is above the usual limit but possible once the user has accepted the risk. */
+export function needsFastCharge({ chemistry, capacityAh, chargeAmps }: ChargeSettings): boolean {
+  const { maxC, fast } = CHEMISTRIES[chemistry];
+  return fast !== undefined && chargeAmps <= LIMITS.current[1] && above(chargeAmps, capacityAh * maxC) && !above(chargeAmps, capacityAh * fast.maxC);
+}
+
 export function planCharge(settings: ChargeSettings, maxVoltage: number): ChargePlan {
   const { cells, capacityAh, chargeAmps } = settings;
   const chemistry = CHEMISTRIES[settings.chemistry];
@@ -292,8 +304,10 @@ export function planCharge(settings: ChargeSettings, maxVoltage: number): Charge
   if (!Number.isFinite(chargeAmps) || chargeAmps <= 0 || chargeAmps > LIMITS.current[1]) {
     throw new RangeError(`Charge current must be above 0 and at most ${LIMITS.current[1]} A`);
   }
-  if (chargeAmps > capacityAh * chemistry.maxC * 1.001) {
-    throw new RangeError(`Charge current is too high: at most ${(capacityAh * chemistry.maxC).toFixed(2)} A for this battery`);
+  const fast = needsFastCharge(settings);
+  if (above(chargeAmps, capacityAh * chemistry.maxC) && !(fast && settings.allowFast)) {
+    const most = capacityAh * (fast ? chemistry.maxC : chemistry.fast?.maxC ?? chemistry.maxC);
+    throw new RangeError(`Charge current is too high: at most ${most.toFixed(2)} A for this battery`);
   }
   const voltage = +(cells * chemistry.cellVolts).toFixed(3);
   if (voltage > Math.min(maxVoltage, LIMITS.voltage[1])) {
@@ -306,7 +320,7 @@ export function planCharge(settings: ChargeSettings, maxVoltage: number): Charge
     cutoffAmps: timed ? null : Math.max(0.02, capacityAh * 0.05),
     maxSeconds: Math.round((capacityAh / chargeAmps) * 3600 * (timed ? 1.4 : 2) + (timed ? 0 : 3600)),
     maxAmpHours: capacityAh * (timed ? 1.4 : 1.2),
-    minPackVolts: +(cells * chemistry.minCellVolts).toFixed(3),
+    minPackVolts: +(cells * (fast ? chemistry.fast!.minCellVolts : chemistry.minCellVolts)).toFixed(3),
   };
 }
 

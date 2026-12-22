@@ -343,5 +343,8 @@
  "Recording": "ضبط",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "ضبط ذخیره نشد: {detail}. تا وقتی برنامک باز است نگه داشته می‌شود.",
  "An unfinished recording was recovered. Open it under Recordings.": "یک ضبط ناتمام بازیابی شد. آن را در «ضبط‌ها» باز کنید.",
- "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "منبع تغذیه فقط وقتی پنل قفل است مقادیر را سریع می‌فرستد: حدود دو بار در ثانیه به‌جای هر 2 ثانیه."
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "منبع تغذیه فقط وقتی پنل قفل است مقادیر را سریع می‌فرستد: حدود دو بار در ثانیه به‌جای هر 2 ثانیه.",
+ "This is above 1C, the usual limit.": "این بیشتر از 1C، یعنی حد معمول، است.",
+ "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "شارژ با نرخ {rate} می‌تواند باتری را بیش از حد داغ کند، به آن آسیب بزند یا باعث آتش‌سوزی شود. فقط اگر برگهٔ مشخصات آن جریان شارژ {current} را مجاز می‌داند ادامه دهید. دمای آن را خودتان زیر نظر بگیرید: این برنامک آن را نمی‌بیند.",
+ "The datasheet allows this current, and I accept the risk": "برگهٔ مشخصات این جریان را مجاز می‌داند و خطر را می‌پذیرم"
 }

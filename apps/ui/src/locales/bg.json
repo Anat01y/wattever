@@ -343,5 +343,8 @@
  "Recording": "Запис",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Записът не можа да бъде запазен: {detail}. Пази се, докато приложението е отворено.",
  "An unfinished recording was recovered. Open it under Recordings.": "Възстановен е незавършен запис. Отворете го в „Записи“.",
- "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Захранващият блок изпраща бързи показания само докато панелът е заключен: около два пъти в секунда вместо на всеки 2 секунди."
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Захранващият блок изпраща бързи показания само докато панелът е заключен: около два пъти в секунда вместо на всеки 2 секунди.",
+ "This is above 1C, the usual limit.": "Това е над 1C, обичайната граница.",
+ "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Зареждането с {rate} може да прегрее батерията, да я повреди или да причини пожар. Продължете само ако техническите ѝ данни позволяват ток на зареждане {current}. Следете температурата ѝ сами: приложението не я вижда.",
+ "The datasheet allows this current, and I accept the risk": "Техническите данни позволяват този ток и приемам риска"
 }

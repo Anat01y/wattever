@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CHEMISTRIES, planCharge, type ChargePlan, type ChargeSettings, type Chemistry } from '@wattever/core';
+import { CHEMISTRIES, needsFastCharge, planCharge, type ChargePlan, type ChargeSettings, type Chemistry } from '@wattever/core';
 import { Num } from './AutomatePanel';
 import { Hideable } from './controls';
 import { charge, elapsed } from './format';
@@ -14,16 +14,18 @@ const PHASES = { checking: N('Checking the battery'), charging: N('Charging at c
 export function BatteryPanel({ onInfo }: { onInfo: () => void }) {
   const { job, device, simulated, battery } = useApp();
   const [confirmed, setConfirmed] = useState(false);
+  const [fastAccepted, setFastAccepted] = useState(false);
   const s = device.snapshot;
   const connected = device.status === 'connected' && s !== null;
   const running = job?.kind === 'charge' ? job : null;
   // While charging, always show what is really running.
   const settings = running?.settings ?? battery;
-  const change = (next: Partial<ChargeSettings>) => { editBattery({ ...settings, ...next }); setConfirmed(false); };
+  const change = (next: Partial<ChargeSettings>) => { editBattery({ ...settings, ...next }); setConfirmed(false); setFastAccepted(false); };
+  const fast = needsFastCharge(settings);
 
   let plan: ChargePlan | null = null;
   let problem: string | null = null;
-  try { plan = running?.plan ?? planCharge(settings, connected ? s.maxVoltage : 30); } catch (error) { problem = translateMessage((error as Error).message); }
+  try { plan = running?.plan ?? planCharge({ ...settings, allowFast: fastAccepted }, connected ? s.maxVoltage : 30); } catch (error) { problem = translateMessage((error as Error).message); }
 
   return (
     <div className="battery">
@@ -39,7 +41,13 @@ export function BatteryPanel({ onInfo }: { onInfo: () => void }) {
           <Num label={t('Capacity')} unit="Ah" value={settings.capacityAh} onChange={(v) => change({ capacityAh: v ?? NaN })} />
           <Num label={t('Charge current')} unit="A" value={settings.chargeAmps} onChange={(v) => change({ chargeAmps: v ?? NaN })} />
         </fieldset>
-        {problem && <p className="hint" role="status">{problem}</p>}
+        {fast && !running && (
+          <div className="warning" role="alert">
+            <p><strong>{t('This is above 1C, the usual limit.')}</strong> {t('Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.', { rate: `${+(settings.chargeAmps / settings.capacityAh).toFixed(2)}C`, current: `${settings.chargeAmps} A` })}</p>
+            <label className="check"><input type="checkbox" checked={fastAccepted} onChange={(e) => { setFastAccepted(e.target.checked); setConfirmed(false); }} /> {t('The datasheet allows this current, and I accept the risk')}</label>
+          </div>
+        )}
+        {problem && !(fast && !fastAccepted) && <p className="hint" role="status">{problem}</p>}
       </section>
       <section className="stack">
         <h2>{t('Charge plan')}</h2>

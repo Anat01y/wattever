@@ -12,7 +12,7 @@ Unofficial open-source software. Not affiliated with or endorsed by FNIRSI.
 - **Control:** voltage, current, output, six presets, all protections, brightness and volume
 - **Measure:** live graph with zoom, two-cursor measuring, statistics, charge and energy, current-against-voltage plots, and recordings that survive a crash, with CSV and JSON export and import
 - **Automate:** holds, ramps, sweeps and loops with stop conditions, saved and shared as files
-- **Charge:** Li-ion, LiFePO4, lead-acid and NiMH, with checks before and limits during the charge
+- **Charge:** Li-ion, LiFePO4, lead-acid and NiMH, with checks before and limits during the charge. Lithium packs can go above 1C, up to 5C, after you confirm that the datasheet allows it
 - **Protect:** safe limits for your project, alarms for trips and lost connections, and a bench view readable from across the room
 - **Languages:** 31, including Arabic, Persian and Hebrew from right to left. It follows your device, or choose one in Settings
 - **Command line:** status, setpoints, output, protections, presets, programs and CSV logging

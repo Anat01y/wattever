@@ -343,5 +343,8 @@
  "Recording": "הקלטה",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "לא ניתן היה לשמור את ההקלטה: {detail}. היא נשמרת כל עוד האפליקציה פתוחה.",
  "An unfinished recording was recovered. Open it under Recordings.": "הקלטה שלא הסתיימה שוחזרה. פתחו אותה תחת ״הקלטות״.",
- "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "הספק שולח קריאות מהירות רק כשהלוח נעול: כפעמיים בשנייה במקום כל 2 שניות."
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "הספק שולח קריאות מהירות רק כשהלוח נעול: כפעמיים בשנייה במקום כל 2 שניות.",
+ "This is above 1C, the usual limit.": "זה מעל 1C, המגבלה המקובלת.",
+ "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "טעינה בקצב {rate} עלולה לחמם את הסוללה יתר על המידה, להזיק לה או לגרום לשריפה. המשיכו רק אם דף הנתונים שלה מתיר זרם טעינה של {current}. עקבו בעצמכם אחר הטמפרטורה שלה: האפליקציה לא יכולה לראות אותה.",
+ "The datasheet allows this current, and I accept the risk": "דף הנתונים מתיר את הזרם הזה, ואני מקבל/ת את הסיכון"
 }

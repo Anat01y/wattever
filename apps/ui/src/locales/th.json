@@ -343,5 +343,8 @@
  "Recording": "การบันทึก",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "บันทึกข้อมูลไม่ได้: {detail} ข้อมูลจะยังอยู่ตราบที่แอปเปิดอยู่",
  "An unfinished recording was recovered. Open it under Recordings.": "กู้คืนการบันทึกที่ยังไม่เสร็จแล้ว เปิดได้ใน “การบันทึก”",
- "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "แหล่งจ่ายไฟจะส่งค่าที่อ่านได้อย่างรวดเร็วเฉพาะเมื่อแผงถูกล็อก: ประมาณสองครั้งต่อวินาที แทนที่จะเป็นทุก 2 วินาที"
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "แหล่งจ่ายไฟจะส่งค่าที่อ่านได้อย่างรวดเร็วเฉพาะเมื่อแผงถูกล็อก: ประมาณสองครั้งต่อวินาที แทนที่จะเป็นทุก 2 วินาที",
+ "This is above 1C, the usual limit.": "ค่านี้สูงกว่า 1C ซึ่งเป็นขีดจำกัดปกติ",
+ "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "การชาร์จที่ {rate} อาจทำให้แบตเตอรี่ร้อนเกินไป เสียหาย หรือเกิดไฟไหม้ ดำเนินการต่อเฉพาะเมื่อเอกสารข้อมูลของแบตเตอรี่อนุญาตกระแสชาร์จ {current} เท่านั้น และเฝ้าดูอุณหภูมิด้วยตัวเอง เพราะแอปนี้มองไม่เห็นอุณหภูมิ",
+ "The datasheet allows this current, and I accept the risk": "เอกสารข้อมูลอนุญาตกระแสนี้ และฉันยอมรับความเสี่ยง"
 }

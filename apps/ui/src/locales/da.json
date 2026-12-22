@@ -343,5 +343,8 @@
  "Recording": "Optagelse",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Optagelsen kunne ikke gemmes: {detail}. Den beholdes, så længe appen er åben.",
  "An unfinished recording was recovered. Open it under Recordings.": "En ufærdig optagelse blev gendannet. Åbn den under Optagelser.",
- "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Strømforsyningen sender kun hurtige målinger, mens panelet er låst: cirka to gange i sekundet i stedet for hvert 2. sekund."
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Strømforsyningen sender kun hurtige målinger, mens panelet er låst: cirka to gange i sekundet i stedet for hvert 2. sekund.",
+ "This is above 1C, the usual limit.": "Det er over 1C, den sædvanlige grænse.",
+ "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Opladning med {rate} kan overophede batteriet, beskadige det eller starte en brand. Fortsæt kun, hvis databladet tillader en ladestrøm på {current}. Hold selv øje med temperaturen: appen kan ikke se den.",
+ "The datasheet allows this current, and I accept the risk": "Databladet tillader denne strøm, og jeg accepterer risikoen"
 }

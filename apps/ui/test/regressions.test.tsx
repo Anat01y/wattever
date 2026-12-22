@@ -181,3 +181,18 @@ it('every message can be put away, and battery warnings return next time', async
   await act2!(async () => { await S.connectSimulator(); sup().unplug(); await wait(50); });
   expect(ui.querySelector('.banner.danger')).not.toBeNull();
 }, 15000);
+
+it('charging above 1C needs the warning accepted, again after every change', async () => {
+  await start(true); await click('Battery');
+  const amps = () => ui.querySelectorAll<HTMLInputElement>('.battery .num input')[2]!;
+  const boxes = () => [...ui.querySelectorAll<HTMLInputElement>('.battery input[type=checkbox]')];
+  const button = () => [...ui.querySelectorAll('button')].find((b) => b.textContent!.startsWith('Charge a simulated'))!;
+  const tick = (i: number) => act2!(async () => { boxes()[i]!.click(); });
+  await type(amps(), '4'); expect([boxes().length, ui.textContent!.includes('Charging at 2C')]).toEqual([2, true]);
+  await tick(1); expect(button().disabled).toBe(true); // The usual confirmation alone is not enough.
+  await tick(0); await tick(1); expect(button().disabled).toBe(false);
+  await type(amps(), '4.5'); expect([boxes()[0]!.checked, button().disabled]).toEqual([false, true]);
+  await type(amps(), '2'); expect(boxes().length).toBe(1);
+  await type(amps(), '4'); await tick(0); await tick(1); await click('Charge a simulated'); await act2!(() => wait(4500));
+  expect([sup().output, S.getApp().device.snapshot!.currentSet]).toEqual([true, 4]);
+}, 15000);

@@ -48,6 +48,7 @@ it('keeps figures readable in right-to-left languages', async () => {
   expect(document.documentElement.dir).toBe('rtl');
   expect(t('Enter {min} to {max}', { min: 0, max: '30 V' })).toContain('\u206830 V\u2069');
   expect(t('Set, graph and log a DPS-150 or DPS-150P. Connecting never changes its output.')).toContain('DPS-150 ');
+  expect(t('This is above 1C, the usual limit.')).toContain('\u20681C\u2069');
   await setLanguage('en');
   expect([document.documentElement.dir, document.documentElement.lang]).toEqual(['ltr', 'en']);
 });

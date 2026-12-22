@@ -116,7 +116,7 @@ dd { font-weight: 600; font-variant-numeric: tabular-nums; }
 .segments button[aria-pressed='true'] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .toggles { display: flex; flex-wrap: wrap; gap: 14px; font-weight: 600; }
 .toggles label, .check { display: flex; align-items: center; gap: 6px; min-height: 44px; }
-input[type='checkbox'] { width: 18px; height: 18px; accent-color: currentColor; }
+input[type='checkbox'] { flex: none; width: 18px; height: 18px; accent-color: currentColor; }
 .plot { touch-action: pan-y; flex: 1 1 280px; min-height: 280px; overflow: hidden; }
 .plot .u-legend { font-size: 13px; text-align: start; }
 .stats { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 15px; }

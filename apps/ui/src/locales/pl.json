@@ -343,5 +343,8 @@
  "Recording": "Nagranie",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "Nie udało się zapisać nagrania: {detail}. Zostanie zachowane, dopóki aplikacja jest otwarta.",
  "An unfinished recording was recovered. Open it under Recordings.": "Odzyskano niedokończone nagranie. Otworzysz je na karcie Nagrania.",
- "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Zasilacz wysyła szybkie odczyty tylko wtedy, gdy panel jest zablokowany: około dwóch razy na sekundę zamiast co 2 sekundy."
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Zasilacz wysyła szybkie odczyty tylko wtedy, gdy panel jest zablokowany: około dwóch razy na sekundę zamiast co 2 sekundy.",
+ "This is above 1C, the usual limit.": "To więcej niż 1C, czyli zwykły limit.",
+ "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Ładowanie prądem {rate} może przegrzać akumulator, uszkodzić go lub wywołać pożar. Kontynuuj tylko wtedy, gdy karta katalogowa dopuszcza prąd ładowania {current}. Samodzielnie pilnuj temperatury: ta aplikacja jej nie widzi.",
+ "The datasheet allows this current, and I accept the risk": "Karta katalogowa dopuszcza ten prąd i akceptuję ryzyko"
 }

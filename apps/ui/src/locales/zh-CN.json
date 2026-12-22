@@ -343,5 +343,8 @@
  "Recording": "记录",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "无法保存记录：{detail}。应用打开期间会保留该记录。",
  "An unfinished recording was recovered. Open it under Recordings.": "已恢复一条未完成的记录。可在“记录”中打开。",
- "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "只有在面板锁定时，电源才会快速发送读数：每秒约两次，而不是每 2 秒一次。"
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "只有在面板锁定时，电源才会快速发送读数：每秒约两次，而不是每 2 秒一次。",
+ "This is above 1C, the usual limit.": "这超过了通常的上限 1C。",
+ "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "以 {rate} 充电可能导致电池过热、损坏或起火。仅当电池规格书允许 {current} 的充电电流时才可继续。请自行监测电池温度：此应用无法监测。",
+ "The datasheet allows this current, and I accept the risk": "规格书允许此电流，我接受相应风险"
 }

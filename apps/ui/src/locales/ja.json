@@ -343,5 +343,8 @@
  "Recording": "記録",
  "The recording could not be saved: {detail}. It is kept while the app is open.": "記録を保存できませんでした：{detail}。アプリを開いている間は保持されます。",
  "An unfinished recording was recovered. Open it under Recordings.": "未完了の記録を復元しました。「記録」で開けます。",
- "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "電源装置が測定値を高速で送るのは、パネルのロック中だけです。2 秒ごとではなく、毎秒約 2 回になります。"
+ "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "電源装置が測定値を高速で送るのは、パネルのロック中だけです。2 秒ごとではなく、毎秒約 2 回になります。",
+ "This is above 1C, the usual limit.": "通常の上限である 1C を超えています。",
+ "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "{rate} での充電は、電池の過熱、損傷、火災の原因になることがあります。データシートで {current} の充電電流が許容されている場合にのみ続行してください。温度はご自身で監視してください。このアプリでは検知できません。",
+ "The datasheet allows this current, and I accept the risk": "データシートでこの電流が許容されており、リスクを承諾します"
 }
