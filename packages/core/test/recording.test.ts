@@ -31,7 +31,7 @@ it('round-trips and exports CSV', () => {
   r.add(at(0)); r.add(at(500));
   const copy = Recording.from(JSON.parse(JSON.stringify(r)));
   expect(copy.toCsv()).toBe(r.toCsv());
-  expect(r.toCsv().split('\n')[2]).toMatch(/^1970-01-01T\d\d:\d\d:00\.500[+-]\d\d:\d\d,0\.500,10\.0000,1\.0000,10\.0000$/);
+  expect(r.toCsv().split('\n')[2]).toMatch(/^1970-01-01T\d\d:\d\d:00\.500[+-]\d\d:\d\d,0\.500,10\.0000,1\.0000000,10\.0000000$/);
   expect(Date.parse(r.toCsv().split('\n')[2]!.split(',')[0]!)).toBe(500);
 });
 

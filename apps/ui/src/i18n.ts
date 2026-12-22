@@ -37,7 +37,7 @@ const listeners = new Set<() => void>();
 
 const isolate = (text: string) => `\u2068${text}\u2069`;
 /** In right-to-left text, "5 V" would otherwise be shown as "V 5". Figures inside names such as DPS-150 stay part of the name. */
-const QUANTITY = /(?<![A-Za-z\d-])[-−+]?\d[\d.,]*(?:[ \u00a0](?:mAh|mWh|Ah|Wh|mA|°C|min|V|A|W|s|h)(?![A-Za-z])|C(?![A-Za-z]))?/g;
+const QUANTITY = /(?<![A-Za-z\d-])[-−+]?\d[\d.,]*(?:[ \u00a0](?:[mµ]?(?:Ah|Wh|A|W)|°C|min|V|s|h)(?![A-Za-z])|C(?![A-Za-z]))?/g;
 
 const bidi = (text: string) => (/[\u0590-\u08ff]/.test(text) ? text.replace(QUANTITY, isolate) : isolate(text));
 

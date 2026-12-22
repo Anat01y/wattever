@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { LIMITS, type Guard, type Protections, type Snapshot } from '@wattever/core';
+import { LIMITS, type Channel, type Guard, type Protections, type Snapshot } from '@wattever/core';
 import { AutomatePanel } from './AutomatePanel';
 import { BatteryPanel } from './BatteryPanel';
 import { Dialog, Hideable, NumberField } from './controls';
@@ -8,7 +8,7 @@ import { InfoPanel } from './InfoPanel';
 import { getGuard, isBatteryNoteRead, keepPanel, markBatteryNoteRead, setGuard, setSound, soundOn } from './preferences';
 import { LANGUAGES, N, languageChoice, rich, setLanguage, t, translateMessage, useLanguage } from './i18n';
 import { answerPhone } from './sharing';
-import { charge, elapsed, energy, wattDigits, watts } from './format';
+import { amps, charge, elapsed, energy, reading, watts } from './format';
 import { setTheme, useTheme, type Theme } from './theme';
 import { SharePanel } from './SharePanel';
 import { isDesktopApp } from './platform';
@@ -184,7 +184,7 @@ function Strip({ s, compactOnly }: { s: Snapshot; compactOnly: boolean }) {
   return (
     <div className={`strip ${tripped ? 'tripped' : s.output ? `on ${s.mode}` : ''} ${compactOnly ? 'compact-only' : ''}`}>
       <strong>{tripped ? t('{code} tripped', { code: s.protection }) : s.output ? `${t('On')} · ${s.mode}` : t('Output off')}</strong>
-      <span className="strip-values" dir="ltr">{s.voltage.toFixed(3)} V&ensp;{s.current.toFixed(3)} A&ensp;{watts(s.power)}</span>
+      <span className="strip-values" dir="ltr">{s.voltage.toFixed(3)} V&ensp;{amps(s.current)}&ensp;{watts(s.power)}</span>
       {s.output && <button onClick={() => void turnOff()}>{t('Turn off')}</button>}
     </div>
   );
@@ -206,9 +206,9 @@ function Bench({ s, onClose }: { s: Snapshot; onClose: () => void }) {
   return (
     <div className="bench">
       <section className="readouts" aria-label={t('Readings')}>
-        <Readout kind="voltage" label={t('Voltage')} value={s.voltage} unit="V" digits={3} />
-        <Readout kind="current" label={t('Current')} value={s.current} unit="A" digits={3} />
-        <Readout kind="power" label={t('Power')} value={s.power} unit="W" digits={wattDigits(s.power)} />
+        <Readout kind="voltage" label={t('Voltage')} value={s.voltage} />
+        <Readout kind="current" label={t('Current')} value={s.current} />
+        <Readout kind="power" label={t('Power')} value={s.power} />
       </section>
       {error && <p className="hint" role="alert">{error}</p>}
       <div className="bench-actions">
@@ -261,8 +261,9 @@ function Welcome({ connecting, onSettings }: { connecting: boolean; onSettings: 
   );
 }
 
-function Readout({ kind, label, value, unit, digits }: { kind: string; label: string; value: number; unit: string; digits: number }) {
-  return <div className={`readout ${kind}`} role="group" aria-label={label} dir="ltr"><b>{value.toFixed(digits)}</b><span>{unit}</span></div>;
+function Readout({ kind, label, value }: { kind: Channel; label: string; value: number }) {
+  const [figure, unit] = reading(kind, value);
+  return <div className={`readout ${kind}`} role="group" aria-label={label} dir="ltr"><b>{figure}</b><span>{unit}</span></div>;
 }
 
 function Control({ s, onBench, onSettings }: { s: Snapshot; onBench: () => void; onSettings: () => void }) {
@@ -270,9 +271,9 @@ function Control({ s, onBench, onSettings }: { s: Snapshot; onBench: () => void;
   return (
     <div className="control">
       <section className="readouts" aria-label={t('Readings')}>
-        <Readout kind="voltage" label={t('Voltage')} value={s.voltage} unit="V" digits={3} />
-        <Readout kind="current" label={t('Current')} value={s.current} unit="A" digits={3} />
-        <Readout kind="power" label={t('Power')} value={s.power} unit="W" digits={wattDigits(s.power)} />
+        <Readout kind="voltage" label={t('Voltage')} value={s.voltage} />
+        <Readout kind="current" label={t('Current')} value={s.current} />
+        <Readout kind="power" label={t('Power')} value={s.power} />
       </section>
 
       <aside>

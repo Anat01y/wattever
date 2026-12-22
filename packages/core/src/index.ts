@@ -5,3 +5,4 @@ export * from './simulator';
 export * from './recording';
 export * from './automation';
 export * from './shared-supply';
+export * from './quantity';

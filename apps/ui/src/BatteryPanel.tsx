@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { amps } from './format';
 import { CHEMISTRIES, needsFastCharge, planCharge, type ChargePlan, type ChargeSettings, type Chemistry } from '@wattever/core';
 import { Num } from './AutomatePanel';
 import { Hideable } from './controls';
@@ -71,7 +72,7 @@ export function BatteryPanel({ onInfo }: { onInfo: () => void }) {
         </div>}</Hideable>
         {running ? (
           <>
-            <p>{t(PHASES[running.phase])}: <span dir="ltr">{s?.voltage.toFixed(3)} V, {s?.current.toFixed(3)} A</span></p>
+            <p>{t(PHASES[running.phase])}: <span dir="ltr">{s && `${s.voltage.toFixed(3)} V, ${amps(s.current)}`}</span></p>
             <p>{t('{time} so far, {charge} delivered', { time: elapsed(Date.now() - running.startedAt), charge: charge(Math.max(0, (s?.ampHours ?? 0) - running.startAh)) })}</p>
             <p className="sr-only" role="status">{t(PHASES[running.phase])}</p>
             <button className="danger big" onClick={cancelJob}>{t('Stop charging')}</button>

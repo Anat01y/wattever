@@ -1,3 +1,5 @@
+import { quantity, type Channel } from '@wattever/core';
+
 /** One place for how numbers and times look, so the same value never reads differently on two screens. */
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -28,12 +30,24 @@ export function duration(ms: number): string {
 }
 
 const small = (value: number, unit: string) => {
-  const milli = Math.abs(value) < 1;
+  const size = Math.abs(value);
+  if (size >= 5e-10 && size < 1e-5) return `${(value * 1e6).toFixed(3)} µ${unit}`;
+  const milli = size < 1;
   const shown = milli ? value * 1000 : value;
   return `${shown.toFixed(Math.abs(shown) < 10 ? 3 : Math.abs(shown) < 100 ? 2 : 1)} ${milli ? 'm' : ''}${unit}`;
 };
 export const charge = (ampHours: number) => small(ampHours, 'Ah');
 export const energy = (wattHours: number) => small(wattHours, 'Wh');
-/** Small loads need the third digit: 3.3 V at 1 mA would otherwise read 0.00 W. */
-export const wattDigits = (watts: number) => (Math.abs(watts) < 9.9995 ? 3 : 2);
-export const watts = (value: number) => `${value.toFixed(wattDigits(value))} W`;
+
+/** Figure and unit of a reading, with the unit that fits its size. */
+export const reading = (channel: Channel, value: number): [figure: string, unit: string] =>
+  (channel === 'voltage' ? [value.toFixed(3), 'V'] : quantity(value, channel === 'current' ? 'A' : 'W'));
+export const amps = (value: number) => reading('current', value).join(' ');
+export const watts = (value: number) => reading('power', value).join(' ');
+
+/** Axis labels share one unit, chosen by the largest. */
+export function axisLabels(ticks: number[], unit: string): string[] {
+  const top = Math.max(0, ...ticks.map(Math.abs));
+  const [factor, prefix] = unit === 'V' || top === 0 || top >= 0.05 ? [1, ''] : top < 1e-3 ? [1e6, 'µ'] : [1e3, 'm'];
+  return ticks.map((v) => `${+(v * factor).toFixed(3)} ${prefix}${unit}`);
+}

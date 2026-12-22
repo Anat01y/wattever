@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { Dps150, SimulatedSupply, parseProgram, runProgram, type Protections, type Sample, type Snapshot } from '@wattever/core';
+import { Dps150, SimulatedSupply, csvFigure, parseProgram, quantity, runProgram, type Protections, type Sample, type Snapshot } from '@wattever/core';
 import { NodeSerialTransport, findPorts } from './node-serial';
 
 const HELP = `WattEver: control a DPS-150 or DPS-150P
@@ -27,14 +27,14 @@ function describe(s: Snapshot): string {
     `Output      ${s.output ? `ON (${s.mode})` : 'off'}`,
     `Protection  ${s.protection}`,
     `Setpoint    ${s.voltageSet.toFixed(3)} V  ${s.currentSet.toFixed(3)} A`,
-    `Measured    ${s.voltage.toFixed(3)} V  ${s.current.toFixed(3)} A  ${s.power.toFixed(3)} W`,
+    `Measured    ${s.voltage.toFixed(3)} V  ${quantity(s.current, 'A').join(' ')}  ${quantity(s.power, 'W').join(' ')}`,
     `Input       ${s.inputVoltage.toFixed(2)} V (max output ${s.maxVoltage.toFixed(2)} V)`,
     `Temperature ${s.temperature.toFixed(1)} C`,
   ].join('\n');
 }
 
 let onOutputClosed: () => void = () => undefined;
-const csv = (s: Sample) => `${new Date(s.time).toISOString()},${s.voltage.toFixed(4)},${s.current.toFixed(4)},${s.power.toFixed(4)}`;
+const csv = (s: Sample) => `${new Date(s.time).toISOString()},${s.voltage.toFixed(4)},${csvFigure(s.current)},${csvFigure(s.power)}`;
 
 function number(value: string | undefined, name: string): number | undefined {
   if (value === undefined) return undefined;

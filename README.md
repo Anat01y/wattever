@@ -10,6 +10,7 @@ Unofficial open-source software. Not affiliated with or endorsed by FNIRSI.
 
 ## Features
 - **Control:** voltage, current, output, six presets, all protections, brightness and volume
+- **Small currents:** readings switch to µA and mA by themselves. The DPS-150P measures microamps; the DPS-150 is only specified to about 5 mA
 - **Measure:** live graph with zoom, two-cursor measuring, statistics, charge and energy, current-against-voltage plots, and recordings that survive a crash, with CSV and JSON export and import
 - **Automate:** holds, ramps, sweeps and loops with stop conditions, saved and shared as files
 - **Charge:** Li-ion, LiFePO4, lead-acid and NiMH, with checks before and limits during the charge. Lithium packs can go above 1C, up to 5C, after you confirm that the datasheet allows it

@@ -1,4 +1,5 @@
 import type { Sample } from './device';
+import { csvFigure } from './quantity';
 
 export interface Stats { min: number; max: number; mean: number }
 export type Channel = 'voltage' | 'current' | 'power';
@@ -99,7 +100,7 @@ export class Recording {
       rows.push([
         localIso(this.time[i]!),
         ((this.time[i]! - this.time[0]!) / 1000).toFixed(3),
-        this.voltage[i]!.toFixed(4), this.current[i]!.toFixed(4), this.power[i]!.toFixed(4),
+        this.voltage[i]!.toFixed(4), csvFigure(this.current[i]!), csvFigure(this.power[i]!),
       ].join(','));
     }
     return rows.join('\n') + '\n';

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import uPlot from 'uplot';
 import { MAX_GAP_MS, type Channel, type Recording } from '@wattever/core';
-import { charge, clock, clockMinutes, duration, elapsed, energy } from './format';
+import { amps, axisLabels, charge, clock, clockMinutes, duration, elapsed, energy, reading } from './format';
 import { N, t, useLanguage } from './i18n';
 import { useIsDark } from './theme';
 
@@ -64,14 +64,15 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
     };
     const axis = (scale: string, unit: string, extra: Partial<uPlot.Axis> = {}): uPlot.Axis => ({
       scale, size: 60, stroke: color(`--${scale}`), font: '12px Figtree Variable, sans-serif',
-      values: (_u, ticks) => ticks.map((v) => `${+v.toFixed(3)} ${unit}`), grid: { show: false }, ticks: { show: false }, ...extra,
+      values: (_u, ticks) => axisLabels(ticks, unit), grid: { show: false }, ticks: { show: false }, ...extra,
     });
     // Different headroom per channel keeps proportional lines (a steady resistive load) apart.
-    const floor = (minSpan: number, headroom: number): uPlot.Range.Function =>
-      (_u, _min, max) => [0, Math.max(minSpan, (max ?? 0) * headroom)];
+    // An idle output keeps a normal scale, so its noise stays a flat line. Anything above that may fill the graph.
+    const floor = (idle: number, headroom: number, smallest = idle): uPlot.Range.Function =>
+      (_u, _min, max) => [0, (max ?? 0) < 0.5e-6 ? idle : Math.max(smallest, max! * headroom)];
     const chart = new uPlot({
       width: element.clientWidth, height: element.clientHeight,
-      scales: { x: { time: false }, voltage: { range: floor(1, 1.1) }, current: { range: floor(0.1, 1.4) }, power: { range: floor(0.5, 1.9) } },
+      scales: { x: { time: false }, voltage: { range: floor(1, 1.1) }, current: { range: floor(0.1, 1.4, 5e-6) }, power: { range: floor(0.5, 1.9, 5e-6) } },
       axes: [
         {
           stroke: color('--muted'), grid: { stroke: color('--line'), width: 1 }, ticks: { show: false }, font: '12px Figtree Variable, sans-serif',
@@ -85,9 +86,9 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
       ],
       series: [
         { label: t('Time'), value: (_u, t) => (t == null ? '' : isLive ? clock(t * 1000, 1) : `${elapsed(t * 1000, 1)} (${clock(t * 1000 + latest.current.base, 1)})`) },
-        ...CHANNELS.map(({ key, label, unit, dash }): uPlot.Series => ({
+        ...CHANNELS.map(({ key, label, dash }): uPlot.Series => ({
           label: t(label), scale: key, stroke: color(`--${key}`), width: 2, dash, points: { size: 6, space: 14 }, // Real readings appear as dots once there is room.
-          value: (_u, v) => (v == null ? '' : `${v.toFixed(3)} ${unit}`),
+          value: (_u, v) => (v == null ? '' : reading(key, v).join(' ')),
         })),
       ],
       cursor: { drag: { x: true, y: false, setScale: false } },
@@ -216,9 +217,9 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
       <table className="stats">
         <thead><tr><th scope="col">{zoom ? t('Zoomed range') : t('Visible range')}</th><th scope="col">{t('Min')}</th><th scope="col">{t('Average')}</th><th scope="col">{t('Max')}</th></tr></thead>
         <tbody>
-          {CHANNELS.map(({ key, label, unit }) => {
+          {CHANNELS.map(({ key, label }) => {
             const s = recording.stats(key, ...range);
-            const show = (v?: number) => (v === undefined ? '–' : `${v.toFixed(3)} ${unit}`);
+            const show = (v?: number) => (v === undefined ? '–' : reading(key, v).join(' '));
             return <tr key={key} className={key}><th scope="row">{t(label)}</th>{[s?.min, s?.mean, s?.max].map((v, i) => <td key={i}><bdi>{show(v)}</bdi></td>)}</tr>;
           })}
         </tbody>
@@ -238,14 +239,14 @@ function Measurement({ recording, marks }: { recording: Recording; marks: number
   const mean = part.stats('current')?.mean ?? 0;
   const change = (channel: Channel) => {
     const value = recording[channel][b]! - recording[channel][a]!;
-    return `${value < 0 ? '−' : '+'}${Math.abs(value).toFixed(3)}`;
+    return `${value < 0 ? '−' : '+'}${reading(channel, Math.abs(value)).join(' ')}`;
   };
   return (
     <dl className="measurement" role="status">
       <div><dt>{t('A to B')}</dt><dd><bdi>{duration(recording.time[b]! - recording.time[a]!)}</bdi></dd></div>
-      <div><dt>{t('Voltage change')}</dt><dd><bdi>{change('voltage')} V</bdi></dd></div>
-      <div><dt>{t('Current change')}</dt><dd><bdi>{change('current')} A</bdi></dd></div>
-      <div><dt>{t('Average current')}</dt><dd><bdi>{mean.toFixed(3)} A</bdi></dd></div>
+      <div><dt>{t('Voltage change')}</dt><dd><bdi>{change('voltage')}</bdi></dd></div>
+      <div><dt>{t('Current change')}</dt><dd><bdi>{change('current')}</bdi></dd></div>
+      <div><dt>{t('Average current')}</dt><dd><bdi>{amps(mean)}</bdi></dd></div>
       <div><dt>{t('Charge')}</dt><dd><bdi>{charge(part.ampHours)}</bdi></dd></div>
       <div><dt>{t('Energy')}</dt><dd><bdi>{energy(part.wattHours)}</bdi></dd></div>
     </dl>
