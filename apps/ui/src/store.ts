@@ -5,6 +5,8 @@ import {
 } from '@wattever/core';
 import { isTauri } from '@tauri-apps/api/core';
 import { saveRecording } from './history';
+import { startSharing, type Sharing } from './sharing';
+import { RemoteTransport, isRemote } from './transports/remote';
 import { TauriSerialTransport } from './transports/tauri-serial';
 import { WebSerialTransport } from './transports/web-serial';
 import { WebUsbTransport } from './transports/web-usb';
@@ -26,11 +28,12 @@ export interface AppState {
   error: string | null;
   notice: string | null;
   job: Job | null;
+  sharing: Sharing | null;
   dialog: null | { kind: 'trip'; protection: string } | { kind: 'disconnect'; quit?: boolean };
 }
 
 let state: AppState = {
-  device: IDLE, simulated: false, tick: 0, recordingSince: null, historyVersion: 0, error: null, notice: null, job: null, dialog: null,
+  device: IDLE, simulated: false, tick: 0, recordingSince: null, historyVersion: 0, error: null, notice: null, job: null, sharing: null, dialog: null,
 };
 const listeners = new Set<() => void>();
 const set = (change: Partial<AppState>) => {
@@ -80,7 +83,10 @@ async function connect(transport: Transport, simulated: boolean): Promise<void> 
   next.onState((deviceState) => {
     if (device !== next) return;
     set({ device: deviceState });
-    if (deviceState.status === 'disconnected' && recording) void stopRecording();
+    if (deviceState.status === 'disconnected') {
+      if (recording) void stopRecording();
+      if (endShare) void stopShare();
+    }
   });
   next.onSample((sample) => {
     live.add(sample);
@@ -112,6 +118,24 @@ export async function connectUsb(): Promise<void> {
   }
 }
 
+export async function connectRemote(code: string): Promise<void> {
+  await connect(new RemoteTransport(code.trim()), false);
+}
+
+let endShare: (() => Promise<void>) | null = null;
+export async function startShare(): Promise<void> {
+  try {
+    endShare = await startSharing(() => device, { isBusy: () => state.job !== null, stopJob: cancelJob }, (sharing) => set({ sharing }));
+  } catch (error) {
+    set({ error: message(error) });
+  }
+}
+export async function stopShare(): Promise<void> {
+  await endShare?.();
+  endShare = null;
+  set({ sharing: null });
+}
+
 export async function connectSimulator(): Promise<void> {
   simulator = new SimulatedSupply({ kind: 'resistor', ohms: 10 });
   await connect(simulator, true);
@@ -122,7 +146,8 @@ export function setSimulatedLoad(load: SimulatedLoad): void {
 }
 
 export function requestDisconnect(): void {
-  if (state.device.snapshot?.output) set({ dialog: { kind: 'disconnect' } });
+  // A phone leaving does not end the desktop's session, so there is nothing to ask.
+  if (state.device.snapshot?.output && !isRemote) set({ dialog: { kind: 'disconnect' } });
   else void disconnect(false);
 }
 
@@ -229,7 +254,7 @@ export function clearGraph(): void {
 }
 
 window.addEventListener('beforeunload', (event) => {
-  if (!isTauri() && state.device.status === 'connected' && !state.simulated && (state.device.snapshot?.output || recording)) {
+  if (!isTauri() && !isRemote && state.device.status === 'connected' && !state.simulated && (state.device.snapshot?.output || recording)) {
     event.preventDefault();
   }
 });

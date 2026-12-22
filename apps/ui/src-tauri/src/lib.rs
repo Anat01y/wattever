@@ -1,20 +1,26 @@
 #[cfg(desktop)]
+mod remote;
+#[cfg(desktop)]
 mod serial;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
     #[cfg(desktop)]
-    let builder =
-        builder
-            .manage(serial::Serial::default())
-            .invoke_handler(tauri::generate_handler![
-                serial::serial_ports,
-                serial::serial_open,
-                serial::serial_write,
-                serial::serial_close,
-                save_text,
-            ]);
+    let builder = builder
+        .manage(serial::Serial::default())
+        .manage(remote::Remote::default())
+        .invoke_handler(tauri::generate_handler![
+            serial::serial_ports,
+            serial::serial_open,
+            serial::serial_write,
+            serial::serial_close,
+            save_text,
+            remote::remote_start,
+            remote::remote_stop,
+            remote::remote_send,
+            remote::remote_kick,
+        ]);
     #[cfg(target_os = "macos")]
     let builder = builder.menu(mac_menu).on_menu_event(|app, event| {
         use tauri::Manager;
@@ -37,8 +43,7 @@ fn save_text(app: tauri::AppHandle, name: String, content: String) -> Result<(),
     let Some(path) = app.dialog().file().set_file_name(name).blocking_save_file() else {
         return Ok(());
     };
-    std::fs::write(path.into_path().map_err(|e| e.to_string())?, content)
-        .map_err(|e| format!("Could not save: {e}"))
+    std::fs::write(path.into_path().map_err(|e| e.to_string())?, content).map_err(|e| format!("Could not save: {e}"))
 }
 
 /// The stock Quit item ends the process without a close request, which would skip the
@@ -67,11 +72,6 @@ fn mac_menu(app: &tauri::AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wr
         .paste()
         .select_all()
         .build()?;
-    let window = SubmenuBuilder::new(app, "Window")
-        .minimize()
-        .fullscreen()
-        .build()?;
-    MenuBuilder::new(app)
-        .items(&[&main, &edit, &window])
-        .build()
+    let window = SubmenuBuilder::new(app, "Window").minimize().fullscreen().build()?;
+    MenuBuilder::new(app).items(&[&main, &edit, &window]).build()
 }

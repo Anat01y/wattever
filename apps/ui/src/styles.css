@@ -114,6 +114,9 @@ ol li[aria-current] { background: var(--panel); box-shadow: inset 0 0 0 2px var(
 .battery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; max-width: 960px; }
 .warning { background: var(--panel); border-radius: 8px; padding: 14px 16px; }
 
+.qr { width: 200px; height: 200px; border-radius: 8px; } .code { font-size: 22px; letter-spacing: 0.08em; }
+.pairing { height: 64px; padding: 0 16px; font-size: 32px; font-weight: 700; letter-spacing: 0.2em; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); width: 100%; }
+
 @media (max-width: 860px) {
   .automate, .battery { grid-template-columns: minmax(0, 1fr); } .automate aside { grid-column: 1; grid-row: auto; }
   nav { max-width: 100%; overflow-x: auto; scrollbar-width: none; } nav button { flex: none; }

@@ -13,6 +13,7 @@
     "@fontsource-variable/figtree": "^5.3.1",
     "@tauri-apps/api": "^2.13.0",
     "@wattever/core": "*",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "uplot": "^1.6.32"

@@ -1,0 +1,43 @@
+import { Channel, invoke } from '@tauri-apps/api/core';
+import { SharedSupply, type Dps150, type SharedSupplyOptions } from '@wattever/core';
+
+type RemoteEvent =
+  | { kind: 'joined' | 'left'; id: number }
+  | { kind: 'data'; id: number; bytes: number[] }
+  | { kind: 'locked' };
+
+export interface Sharing { url: string; code: string; phones: number; locked: boolean }
+
+/** Desktop side of the Wi-Fi remote: one virtual supply per paired phone. */
+export async function startSharing(
+  getDevice: () => Dps150 | null, options: SharedSupplyOptions, onChange: (sharing: Sharing) => void,
+): Promise<() => Promise<void>> {
+  const phones = new Map<number, SharedSupply>();
+  let info: { url: string; code: string } | null = null;
+  let locked = false;
+  const changed = () => info && onChange({ ...info, phones: phones.size, locked });
+
+  const events = new Channel<RemoteEvent>();
+  events.onmessage = (event) => {
+    if (event.kind === 'locked') locked = true;
+    else if (event.kind === 'data') return phones.get(event.id)?.receive(Uint8Array.from(event.bytes));
+    else if (event.kind === 'left') {
+      phones.get(event.id)?.close();
+      phones.delete(event.id);
+    } else {
+      const device = getDevice();
+      if (device?.state.status !== 'connected') return void invoke('remote_kick', { id: event.id });
+      phones.set(event.id, new SharedSupply(
+        device, (bytes) => void invoke('remote_send', { id: event.id, bytes: Array.from(bytes) }), options,
+      ));
+    }
+    changed();
+  };
+  info = await invoke<{ url: string; code: string }>('remote_start', { events });
+  changed();
+  return async () => {
+    for (const phone of phones.values()) phone.close();
+    phones.clear();
+    await invoke('remote_stop');
+  };
+}

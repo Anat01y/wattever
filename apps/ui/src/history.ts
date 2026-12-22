@@ -23,7 +23,8 @@ function open(): Promise<IDBDatabase> {
 
 export async function saveRecording(name: string, recording: Recording): Promise<void> {
   const summary: RecordingSummary = {
-    id: crypto.randomUUID(),
+    // randomUUID is missing on plain-HTTP pages, which is how the Wi-Fi remote is served.
+    id: Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''),
     name,
     startedAt: recording.time[0]!,
     durationMs: recording.time.at(-1)! - recording.time[0]!,

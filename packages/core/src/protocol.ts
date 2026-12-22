@@ -167,6 +167,24 @@ export class FrameParser {
   }
 }
 
+export function encodeSnapshot(s: Snapshot): Uint8Array {
+  const out = new Uint8Array(SNAPSHOT_LENGTH);
+  const view = new DataView(out.buffer);
+  const { ovp, ocp, opp, otp, lvp } = s.protections;
+  [
+    s.inputVoltage, s.voltageSet, s.currentSet, s.voltage, s.current, s.power, s.temperature,
+    ...s.presets.flatMap((p) => [p.voltage, p.current]), ovp, ocp, opp, otp, lvp,
+  ].forEach((value, i) => view.setFloat32(i * 4, value, true));
+  out.set([s.brightness, s.volume, s.metering ? 1 : 0], 96);
+  view.setFloat32(99, s.ampHours, true);
+  view.setFloat32(103, s.wattHours, true);
+  const code = (PROTECTIONS as readonly string[]).indexOf(s.protection);
+  out.set([s.output ? 1 : 0, code < 0 ? 255 : code, s.mode === 'CC' ? 0 : 1, 1], 107);
+  view.setFloat32(111, s.maxVoltage, true);
+  view.setFloat32(115, s.maxCurrent, true);
+  return out;
+}
+
 export function decodeSnapshot(data: Uint8Array): Snapshot {
   if (data.length < 119) throw new Error(`Snapshot is too short: ${data.length} bytes`);
   const f = (index: number) => readFloat(data, index * 4);

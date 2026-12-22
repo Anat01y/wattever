@@ -17,4 +17,8 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+axum = { version = "0.8", features = ["ws"] }
+futures-util = "0.3"
+getrandom = "0.3"
+tokio = { version = "1", features = ["net", "sync", "time"] }
 serialport = { version = "4", default-features = false }

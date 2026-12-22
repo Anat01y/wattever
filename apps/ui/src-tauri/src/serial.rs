@@ -41,11 +41,7 @@ pub fn serial_ports() -> Result<Vec<String>, String> {
 }
 
 #[tauri::command(async)]
-pub fn serial_open(
-    path: String,
-    events: Channel<Event>,
-    serial: State<Serial>,
-) -> Result<(), String> {
+pub fn serial_open(path: String, events: Channel<Event>, serial: State<Serial>) -> Result<(), String> {
     if !serial_ports()?.contains(&path) {
         return Err("That port is not a supported supply".into());
     }

@@ -4,9 +4,12 @@ import { AutomatePanel } from './AutomatePanel';
 import { BatteryPanel } from './BatteryPanel';
 import { Dialog, NumberField } from './controls';
 import { Graph } from './Graph';
+import { SharePanel } from './SharePanel';
+import { isTauri } from '@tauri-apps/api/core';
+import { isRemote } from './transports/remote';
 import { HistoryPanel, exportRecording } from './HistoryPanel';
 import {
-  clearGraph, closeDialog, connectSimulator, connectUsb, disconnect, dismissError, dismissNotice, live, requestDisconnect, run,
+  clearGraph, closeDialog, connectRemote, connectSimulator, connectUsb, disconnect, dismissError, dismissNotice, live, requestDisconnect, run,
   setSimulatedLoad, startRecording, stopRecording, toggleOutput, usbSupport, useApp,
 } from './store';
 
@@ -22,6 +25,9 @@ const PROTECTION_FIELDS: { name: keyof Protections; label: string; unit: string;
   { name: 'lvp', label: 'Low input voltage', unit: 'V', step: 0.1 },
 ];
 type Tab = 'control' | 'automate' | 'battery' | 'settings' | 'history';
+
+/** Programs and charging need a host that stays awake, so a phone remote does not offer them. */
+const TABS: Tab[] = isRemote ? ['control', 'settings', 'history'] : ['control', 'automate', 'battery', 'settings', 'history'];
 
 export function App() {
   const app = useApp();
@@ -50,7 +56,7 @@ export function App() {
       <header>
         <h1>WattEver</h1>
         <nav aria-label="Sections">
-          {(['control', 'automate', 'battery', 'settings', 'history'] as const).map((name) => (
+          {TABS.map((name) => (
             <button key={name} aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)}>
               {{ control: 'Control', automate: 'Automate', battery: 'Battery', settings: 'Settings', history: 'Recordings' }[name]}
             </button>
@@ -76,7 +82,7 @@ export function App() {
         {tab === 'history' ? <HistoryPanel />
           : tab === 'automate' ? <AutomatePanel />
           : tab === 'battery' ? <BatteryPanel />
-          : !connected ? <Welcome connecting={status === 'connecting'} />
+          : !connected ? isRemote ? <Pair connecting={status === 'connecting'} /> : <Welcome connecting={status === 'connecting'} />
           : tab === 'settings' ? <Settings s={snapshot} />
           : <Control s={snapshot} />}
       </main>
@@ -101,6 +107,19 @@ export function App() {
         </Dialog>
       )}
     </div>
+  );
+}
+
+function Pair({ connecting }: { connecting: boolean }) {
+  const [code, setCode] = useState(() => (/^#\d{6}$/.test(location.hash) ? location.hash.slice(1) : ''));
+  return (
+    <form className="welcome" onSubmit={(e) => { e.preventDefault(); void connectRemote(code); }}>
+      <h2>Control your supply from here</h2>
+      <p>Enter the 6-digit code shown in WattEver on your computer.</p>
+      <input className="pairing" aria-label="Pairing code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+      <button className="primary" disabled={connecting || code.length !== 6}>{connecting ? 'Connecting…' : 'Connect'}</button>
+      <p className="note">Leaving this page does not change the output. Your computer stays in charge of the supply.</p>
+    </form>
   );
 }
 
@@ -218,6 +237,7 @@ function Settings({ s }: { s: Snapshot }) {
         <NumberField label="Volume" unit="" digits={0} step={1} value={s.volume} min={0} max={10} onCommit={(v) => run((d) => d.setVolume(Math.round(v)))} />
         <label className="check"><input type="checkbox" checked={s.metering} onChange={(e) => { const on = e.target.checked; void run((d) => d.setMetering(on)); }} /> Count charge and energy</label>
       </section>
+      {isTauri() && <SharePanel />}
     </div>
   );
 }
