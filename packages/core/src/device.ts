@@ -242,7 +242,7 @@ export class Dps150 {
   private async send(bytes: Uint8Array): Promise<void> {
     if (this.state.status === 'disconnected') throw new Error('Not connected');
     await this.transport.write(bytes);
-    await sleep(this.gapMs);
+    if (this.gapMs > 0) await sleep(this.gapMs);
   }
 
   private receive(bytes: Uint8Array): void {

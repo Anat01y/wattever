@@ -3,7 +3,9 @@ import {
   Dps150, Recording, SimulatedSupply, TripLatchedError,
   type DeviceState, type SimulatedLoad, type Transport,
 } from '@wattever/core';
+import { isTauri } from '@tauri-apps/api/core';
 import { saveRecording } from './history';
+import { TauriSerialTransport } from './transports/tauri-serial';
 import { WebSerialTransport } from './transports/web-serial';
 import { WebUsbTransport } from './transports/web-usb';
 
@@ -18,7 +20,7 @@ export interface AppState {
   /** Bumped when saved recordings change. */
   historyVersion: number;
   error: string | null;
-  dialog: null | { kind: 'trip'; protection: string } | { kind: 'disconnect' };
+  dialog: null | { kind: 'trip'; protection: string } | { kind: 'disconnect'; quit?: boolean };
 }
 
 let state: AppState = {
@@ -42,7 +44,7 @@ let recording: Recording | null = null;
 let device: Dps150 | null = null;
 let simulator: SimulatedSupply | null = null;
 
-export const usbSupport: 'serial' | 'usb' | null =
+export const usbSupport: 'native' | 'serial' | 'usb' | null = isTauri() ? 'native' :
   'serial' in navigator && !/Android/i.test(navigator.userAgent) ? 'serial' : 'usb' in navigator ? 'usb' : null;
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -82,10 +84,18 @@ async function connect(transport: Transport, simulated: boolean): Promise<void> 
   }
 }
 
+async function chooseUsb(): Promise<Transport> {
+  if (usbSupport === 'serial') return WebSerialTransport.choose();
+  if (usbSupport === 'usb') return WebUsbTransport.choose();
+  const ports = await TauriSerialTransport.ports();
+  if (!ports.length) throw new Error('No supply found. Check that a data cable is in the micro-USB port.');
+  if (ports.length > 1) throw new Error('More than one supply is connected. Unplug the others and try again.');
+  return new TauriSerialTransport(ports[0]!);
+}
+
 export async function connectUsb(): Promise<void> {
   try {
-    const transport = usbSupport === 'serial' ? await WebSerialTransport.choose() : await WebUsbTransport.choose();
-    await connect(transport, false);
+    await connect(await chooseUsb(), false);
   } catch (error) {
     // The user closing the browser's device picker is not an error.
     if (!(error instanceof DOMException && error.name === 'NotFoundError')) set({ error: message(error) });
@@ -107,8 +117,29 @@ export function requestDisconnect(): void {
 }
 
 export async function disconnect(outputOff: boolean): Promise<void> {
+  const quit = state.dialog?.kind === 'disconnect' && state.dialog.quit;
   set({ dialog: null });
-  await run((d) => d.disconnect({ outputOff }));
+  const ok = await run((d) => d.disconnect({ outputOff }));
+  if (quit && ok) await quitApp();
+}
+
+async function quitApp(): Promise<void> {
+  await stopRecording();
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  await getCurrentWindow().destroy();
+}
+
+if (isTauri()) {
+  void import('@tauri-apps/api/window').then(({ getCurrentWindow }) =>
+    getCurrentWindow().onCloseRequested(async (event) => {
+      if (state.device.status !== 'connected') return;
+      event.preventDefault();
+      if (state.device.snapshot?.output) set({ dialog: { kind: 'disconnect', quit: true } });
+      else {
+        await run((d) => d.disconnect()); // Closing the session unlocks the front panel.
+        await quitApp();
+      }
+    }));
 }
 
 export const toggleOutput = () => run((d) => d.setOutput(!d.state.snapshot?.output));
@@ -140,7 +171,7 @@ export function clearGraph(): void {
 }
 
 window.addEventListener('beforeunload', (event) => {
-  if (state.device.status === 'connected' && !state.simulated && (state.device.snapshot?.output || recording)) {
+  if (!isTauri() && state.device.status === 'connected' && !state.simulated && (state.device.snapshot?.output || recording)) {
     event.preventDefault();
   }
 });
