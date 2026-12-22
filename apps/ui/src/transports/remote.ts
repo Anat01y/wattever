@@ -4,6 +4,7 @@ const REFUSALS: Record<string, string> = {
   wrong: 'That pairing code is not right.',
   locked: 'Too many wrong codes. Turn sharing off and on again on the computer.',
   full: 'Too many phones are connected.',
+  refused: 'The computer did not allow this phone.',
 };
 
 /** Set by the desktop app when it serves this page. */
@@ -25,7 +26,7 @@ export class RemoteTransport implements Transport {
       socket.onmessage = ({ data }) => {
         if (typeof data !== 'string') return handlers.onData(new Uint8Array(data as ArrayBuffer));
         if (data === 'ok') { paired = true; resolve(); }
-        else reject(new Error(REFUSALS[data] ?? 'The computer refused the connection.'));
+        else if (data !== 'wait') reject(new Error(REFUSALS[data] ?? 'The computer refused the connection.'));
       };
       socket.onclose = () => {
         if (!paired) reject(new Error('Could not reach the computer. Check that sharing is on.'));

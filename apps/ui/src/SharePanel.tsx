@@ -26,7 +26,7 @@ export function SharePanel() {
           <button onClick={() => void stopShare()}>Turn off sharing</button>
         </>
       ) : <button onClick={() => void startShare()}>Share over Wi-Fi</button>}
-      <p className="note">The connection is not encrypted, so only use it on a network you trust. Anyone with the code can control the output.</p>
+      <p className="note">Each new phone needs the code and your approval here. The connection is not encrypted, so only use it on a network you trust.</p>
     </section>
   );
 }

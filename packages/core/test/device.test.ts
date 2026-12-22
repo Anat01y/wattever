@@ -31,6 +31,22 @@ describe('Dps150', () => {
     expect(supply.received.some((f) => f.cmd === Cmd.Write)).toBe(false);
   });
 
+  it('enforces the user\'s safe limits on setpoints and on switching on', async () => {
+    const { supply, device } = await connected();
+    device.guard = { voltage: 5.1, current: 1 };
+    await expect(device.setVoltage(12)).rejects.toThrow(/above your safe limit of 5.1 V/);
+    await device.setVoltage(5.1);
+    await device.setCurrent(1);
+    device.guard = { voltage: 3.3, current: 1 };
+    await expect(device.setOutput(true)).rejects.toThrow(/safe limit/);
+    expect(supply.output).toBe(false);
+    device.guard = { voltage: null, current: null };
+    await device.setOutput(true);
+    device.guard = { voltage: 1, current: 0.1 };
+    await device.setOutput(false); // Switching off is never blocked.
+    expect(supply.output).toBe(false);
+  });
+
   it('retries a dropped setpoint', async () => {
     const { supply, device } = await connected();
     let drops = 1;

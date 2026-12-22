@@ -32,6 +32,17 @@ export interface Progress {
 
 export type Outcome = { reason: 'finished' | 'cancelled' } | { reason: 'stopped'; detail: string };
 
+const STOP_KEYS = ['currentAbove', 'currentBelow', 'voltageAbove', 'temperatureAbove', 'ampHours', 'seconds'] as const satisfies readonly (keyof StopConditions)[];
+
+export const STOP_LABELS: Record<keyof StopConditions, string> = {
+  currentAbove: 'Current above',
+  currentBelow: 'Current below',
+  voltageAbove: 'Voltage above',
+  temperatureAbove: 'Supply temperature above',
+  ampHours: 'Charge delivered',
+  seconds: 'Total time',
+};
+
 /** One write plus its read-back takes about 150 ms, so faster updates would only queue up. */
 const RAMP_PERIOD_S = 0.5;
 export const MAX_SWEEP_POINTS = 5000;
@@ -55,7 +66,7 @@ export function validateProgram(program: Program): void {
   steps.forEach((step, i) => {
     try {
       const time = (value: number, min: number) => {
-        if (!Number.isFinite(value) || value < min || value > 604_800) throw new RangeError(`time must be ${min} s to 7 days`);
+        if (!Number.isFinite(value) || value < min || value > 604_800) throw new RangeError(`Time must be ${min} s to 7 days`);
       };
       if (step.kind === 'set') {
         checkLimit('voltage', step.voltage);
@@ -75,8 +86,46 @@ export function validateProgram(program: Program): void {
     }
   });
   for (const [name, value] of Object.entries(program.stop)) {
-    if (value !== undefined && (!Number.isFinite(value) || value < 0)) throw new RangeError(`Stop condition ${name} is not valid`);
+    if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
+      throw new RangeError(`"${STOP_LABELS[name as keyof StopConditions]}" must be a number, 0 or more, or empty`);
+    }
   }
+}
+
+/** Reads a saved or shared program. Unknown fields are dropped and every step is checked. */
+export function parseProgram(input: unknown): Program {
+  const fail = (what: string): never => { throw new Error(`This is not a WattEver program: ${what}`); };
+  if (typeof input === 'string') {
+    try { input = JSON.parse(input); } catch { fail('JSON expected'); }
+  }
+  const data = input as Partial<Record<keyof Program, unknown>> | null;
+  if (typeof data !== 'object' || data === null || !Array.isArray(data.steps)) return fail('no steps');
+  const steps = data.steps.map((raw: Record<string, unknown> | null, i): Step => {
+    const number = (key: string) => (typeof raw?.[key] === 'number' ? (raw[key] as number) : fail(`step ${i + 1} needs a number for ${key}`));
+    const quantity = () => (raw?.quantity === 'voltage' || raw?.quantity === 'current' ? raw.quantity : fail(`step ${i + 1} must change voltage or current`));
+    switch (raw?.kind) {
+      case 'set': return { kind: 'set', voltage: number('voltage'), current: number('current'), seconds: number('seconds') };
+      case 'ramp': return { kind: 'ramp', quantity: quantity(), from: number('from'), to: number('to'), seconds: number('seconds') };
+      case 'sweep': return { kind: 'sweep', quantity: quantity(), from: number('from'), to: number('to'), step: number('step'), dwellSeconds: number('dwellSeconds') };
+      case 'output': return typeof raw.on === 'boolean' ? { kind: 'output', on: raw.on } : fail(`step ${i + 1} must say on or off`);
+      default: return fail(`step ${i + 1} has an unknown type`);
+    }
+  });
+  const stop: StopConditions = {};
+  const given = (data.stop ?? {}) as Record<string, unknown>;
+  for (const key of STOP_KEYS) {
+    const value = given[key];
+    // A limit that cannot be read must not be silently ignored.
+    if (value !== undefined && value !== null) stop[key] = typeof value === 'number' ? value : fail(`stop condition ${key} must be a number`);
+  }
+  for (const key of Object.keys(given)) if (!(STOP_KEYS as readonly string[]).includes(key)) fail(`unknown stop condition ${key}`);
+  const program: Program = {
+    name: typeof data.name === 'string' && data.name.trim() ? data.name.trim().slice(0, 60) : 'Imported program',
+    repeat: typeof data.repeat === 'number' ? data.repeat : 1,
+    steps, stop,
+  };
+  validateProgram(program);
+  return program;
 }
 
 export interface Clock {
@@ -118,16 +167,20 @@ export async function runProgram(
   const clock = options.clock ?? realClock;
   const started = clock.now();
   const elapsed = () => (clock.now() - started) / 1000;
-  const startAh = device.state.snapshot?.ampHours ?? 0;
+  let startAh = 0;
   let commandedOn = device.state.snapshot?.output ?? false;
   let position = { step: 0, cycle: 0 };
 
-  const check = () => {
+  const healthy = (): Snapshot => {
     if (signal.aborted) throw new Stop('cancelled');
     if (device.state.status !== 'connected') throw new Error(device.state.lostReason ?? 'Connection lost');
     const s = device.state.snapshot!;
     if (s.protection !== 'none') throw new Error(`${s.protection} protection tripped`);
     if (commandedOn && !s.output) throw new Error('The output was switched off outside the program');
+    return s;
+  };
+  const check = () => {
+    const s = healthy();
     const { stop } = program;
     const hit = (limit: number | undefined, met: (limit: number) => boolean) => limit !== undefined && met(limit);
     if (hit(stop.seconds, (l) => elapsed() >= l)) throw new Stop('Time limit reached');
@@ -157,18 +210,19 @@ export async function runProgram(
         commandedOn = step.on;
         return;
       case 'set':
-        await device.setCurrent(step.current);
-        await device.setVoltage(step.voltage);
+        await device.setBoth(step.voltage, step.current);
         return waitUntil(start + step.seconds * 1000);
       case 'ramp': {
         const end = start + step.seconds * 1000;
         await apply(step.quantity, step.from);
-        while (clock.now() < end) {
+        for (;;) {
           await waitUntil(Math.min(end, clock.now() + RAMP_PERIOD_S * 1000));
-          const fraction = Math.min(1, (clock.now() - start) / (end - start));
+          if (clock.now() >= end) break;
+          const fraction = (clock.now() - start) / (end - start);
           await apply(step.quantity, +(step.from + (step.to - step.from) * fraction).toFixed(3));
         }
-        return;
+        // Always last, however the timing falls: later steps build on this value.
+        return apply(step.quantity, step.to);
       }
       case 'sweep':
         for (const value of sweepPoints(step.from, step.to, step.step)) {
@@ -179,6 +233,9 @@ export async function runProgram(
   };
 
   try {
+    // The supply only counts charge while metering is on.
+    if (program.stop.ampHours !== undefined && !device.state.snapshot?.metering) await device.setMetering(true);
+    startAh = device.state.snapshot?.ampHours ?? 0;
     for (let cycle = 0; cycle < program.repeat; cycle++) {
       for (let step = 0; step < program.steps.length; step++) {
         position = { step, cycle };
@@ -186,6 +243,7 @@ export async function runProgram(
         await runStep(program.steps[step]!);
       }
     }
+    healthy(); // The last change may have tripped the supply.
     if (!options.keepOutput) await device.setOutput(false);
     return { reason: 'finished' };
   } catch (error) {
@@ -284,6 +342,7 @@ export async function runCharge(
     const probeAmps = Math.min(0.05, plan.current);
     await device.setCurrent(probeAmps);
     await device.setVoltage(plan.voltage);
+    read(); // Cancelled meanwhile: do not energise the battery.
     await device.setOutput(true);
     on = true;
     await clock.sleep(3000, signal);
@@ -302,6 +361,7 @@ export async function runCharge(
     await device.setCurrent(plan.current);
     let below = 0;
     let toppingUp = false;
+    let flowed = false;
     for (;;) {
       await clock.sleep(1000, signal);
       const s = read();
@@ -313,7 +373,13 @@ export async function runCharge(
       }
       // Several readings in a row, so one noisy sample cannot end the charge.
       below = plan.cutoffAmps !== null && s.mode === 'CV' && s.current <= plan.cutoffAmps ? below + 1 : 0;
-      if (below >= 5) break;
+      if (plan.cutoffAmps !== null && s.current > plan.cutoffAmps) flowed = true;
+      if (below < 5) continue;
+      // Charge current tapers off over minutes. A drop straight to nothing is a lost connection.
+      if (flowed && s.current < plan.cutoffAmps! * 0.3) {
+        throw new Stop('The current stopped suddenly, so the battery is not known to be full. Check its connection; its own protection may also have opened');
+      }
+      break;
     }
     await shutDown(device, 'Charge complete');
     return { reason: 'full' };

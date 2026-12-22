@@ -1,5 +1,6 @@
+import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { Dps150, SimulatedSupply, type Snapshot } from '@wattever/core';
+import { Dps150, SimulatedSupply, parseProgram, runProgram, type Protections, type Sample, type Snapshot } from '@wattever/core';
 import { NodeSerialTransport, findPorts } from './node-serial';
 
 const HELP = `WattEver: control a DPS-150 or DPS-150P
@@ -11,6 +12,9 @@ Usage: wattever <command> [options]
   set [-v volts] [-i amps]   Change setpoints
   on | off                   Switch the output
   log [--seconds n]          Print readings as CSV
+  run <program.json>         Run a program exported from the app
+  protect <name> <value>     Set ovp, ocp, opp, otp or lvp
+  preset <1-6> [-v] [-i]     Change a preset
 
 Options:
   --port <path>   Use this port instead of finding one
@@ -28,6 +32,9 @@ function describe(s: Snapshot): string {
     `Temperature ${s.temperature.toFixed(1)} C`,
   ].join('\n');
 }
+
+let onOutputClosed: () => void = () => undefined;
+const csv = (s: Sample) => `${new Date(s.time).toISOString()},${s.voltage.toFixed(4)},${s.current.toFixed(4)},${s.power.toFixed(4)}`;
 
 function number(value: string | undefined, name: string): number | undefined {
   if (value === undefined) return undefined;
@@ -50,15 +57,28 @@ async function main(): Promise<void> {
       help: { type: 'boolean', short: 'h' },
     },
   });
-  const command = positionals[0];
+  const [command, ...args] = positionals;
   if (values.help || !command) return console.log(HELP);
   if (command === 'ports') return console.log((await findPorts()).join('\n') || 'No supply found');
-  if (!['status', 'set', 'on', 'off', 'log'].includes(command)) throw new Error(`Unknown command: ${command}\n\n${HELP}`);
+  if (!['status', 'set', 'on', 'off', 'log', 'run', 'protect', 'preset'].includes(command)) throw new Error(`Unknown command: ${command}\n\n${HELP}`);
 
   const volts = number(values.volts, 'Voltage');
   const amps = number(values.amps, 'Current');
   const seconds = number(values.seconds, 'Seconds');
-  if (command === 'set' && volts === undefined && amps === undefined) throw new Error('Give -v, -i or both');
+  if ((command === 'set' || command === 'preset') && volts === undefined && amps === undefined) throw new Error('Give -v, -i or both');
+
+  // Check arguments before connecting, so a typo never reaches the supply.
+  const names: (keyof Protections)[] = ['ovp', 'ocp', 'opp', 'otp', 'lvp'];
+  const protection = names.find((name) => name === args[0]);
+  const level = number(args[1], 'Protection value');
+  if (command === 'protect' && (!protection || level === undefined)) throw new Error(`Usage: protect <${names.join('|')}> <value>`);
+  const slot = Number(args[0]) - 1;
+  if (command === 'preset' && !(Number.isInteger(slot) && slot >= 0 && slot < 6)) throw new Error('Usage: preset <1-6> [-v volts] [-i amps]');
+  if (command === 'run' && !args[0]) throw new Error('Usage: run <program.json>');
+  const program = command === 'run' ? parseProgram(await readFile(args[0]!, 'utf8')) : null;
+
+  // Longer timers overflow and fire at once.
+  if (seconds !== undefined && (seconds < 0 || seconds > 2_000_000)) throw new Error('Seconds must be 0 to 2000000');
 
   let path = values.port;
   if (!values.sim && !path) {
@@ -71,17 +91,37 @@ async function main(): Promise<void> {
   await device.connect();
   try {
     if (command === 'set') {
-      // Lower the current limit before raising voltage, so the load never sees both high.
-      if (amps !== undefined) await device.setCurrent(amps);
-      if (volts !== undefined) await device.setVoltage(volts);
+      if (volts !== undefined && amps !== undefined) await device.setBoth(volts, amps);
+      else if (volts !== undefined) await device.setVoltage(volts);
+      else await device.setCurrent(amps!);
     }
     if (command === 'on') await device.setOutput(true, { clearTrip: values['clear-trip'] });
     if (command === 'off') await device.setOutput(false);
+    if (command === 'protect') await device.setProtection(protection!, level!);
+    if (command === 'preset') {
+      const old = device.state.snapshot!.presets[slot]!;
+      await device.setPreset(slot, { voltage: volts ?? +old.voltage.toFixed(4), current: amps ?? +old.current.toFixed(4) });
+    }
+    if (program) {
+      const abort = new AbortController();
+      const stop = () => abort.abort();
+      process.once('SIGINT', stop);
+      process.once('SIGTERM', stop);
+      onOutputClosed = stop;
+      console.log('time,voltage,current,power');
+      device.onSample((s) => console.log(csv(s)));
+      const outcome = await runProgram(device, program, abort.signal);
+      console.error(`${program.name}: ${outcome.reason}${outcome.reason === 'stopped' ? ` (${outcome.detail})` : ''}. The output is off.`);
+      if (outcome.reason !== 'finished') process.exitCode = 3;
+      return;
+    }
     if (command === 'log') {
       console.log('time,voltage,current,power');
-      device.onSample((s) => console.log(`${new Date(s.time).toISOString()},${s.voltage.toFixed(4)},${s.current.toFixed(4)},${s.power.toFixed(4)}`));
+      device.onSample((s) => console.log(csv(s)));
       await new Promise<void>((resolve) => {
         process.once('SIGINT', resolve);
+        process.once('SIGTERM', resolve);
+        onOutputClosed = resolve;
         if (seconds !== undefined) setTimeout(resolve, seconds * 1000);
         device.onState((state) => state.status === 'disconnected' && resolve());
       });
@@ -94,6 +134,12 @@ async function main(): Promise<void> {
     await device.disconnect();
   }
 }
+
+// The reader went away, as in `log | head`. Finish properly so the front panel unlocks.
+process.stdout.on('error', (error: NodeJS.ErrnoException) => {
+  if (error.code !== 'EPIPE') throw error;
+  onOutputClosed();
+});
 
 main().catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : error);

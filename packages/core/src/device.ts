@@ -18,6 +18,24 @@ export const LIMITS = {
 } as const satisfies Record<string, readonly [number, number]>;
 export type LimitName = keyof typeof LIMITS;
 
+export const LIMIT_LABELS: Record<LimitName, { label: string; unit: string }> = {
+  voltage: { label: 'Voltage', unit: ' V' },
+  current: { label: 'Current', unit: ' A' },
+  ovp: { label: 'Over-voltage protection', unit: ' V' },
+  ocp: { label: 'Over-current protection', unit: ' A' },
+  opp: { label: 'Over-power protection', unit: ' W' },
+  otp: { label: 'Over-temperature protection', unit: ' °C' },
+  lvp: { label: 'Low input voltage protection', unit: ' V' },
+  brightness: { label: 'Brightness', unit: '' },
+  volume: { label: 'Volume', unit: '' },
+};
+
+/** Ceilings the user sets for the project on the bench, below what the supply can do. */
+export interface Guard {
+  voltage: number | null;
+  current: number | null;
+}
+
 export interface DeviceInfo {
   model: string;
   hardware: string;
@@ -62,16 +80,20 @@ export class TripLatchedError extends Error {
 export function checkLimit(name: LimitName, value: number): number {
   const [min, max] = LIMITS[name];
   if (!Number.isFinite(value) || value < min || value > max) {
-    throw new RangeError(`${name} must be between ${min} and ${max}, got ${value}`);
+    const { label, unit } = LIMIT_LABELS[name];
+    throw new RangeError(`${label} must be ${min} to ${max}${unit}`);
   }
   return value;
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-const near = (a: number, b: number) => Math.abs(a - b) < 0.002;
+const near = (a: number, b: number) => Math.abs(a - b) < 0.0006; // Finer than the 1 mV and 1 mA steps, so a dropped change is noticed.
 
 export class Dps150 {
   state: DeviceState = { status: 'disconnected', info: null, snapshot: null, panelMode: false, lostReason: null };
+
+  /** Applies to every setpoint and to switching on, whoever asks: user, program, charge or phone. */
+  guard: Guard = { voltage: null, current: null };
 
   private readonly parser = new FrameParser();
   private readonly waiters = new Map<number, (frame: Frame) => void>();
@@ -148,8 +170,12 @@ export class Dps150 {
     this.schedulePoll();
   }
 
-  async refresh(): Promise<Snapshot> {
-    const snapshot = decodeSnapshot((await this.read(Reg.All)).data);
+  refresh(): Promise<Snapshot> {
+    return this.enqueue(() => this.readAll());
+  }
+
+  private async readAll(): Promise<Snapshot> {
+    const snapshot = decodeSnapshot((await this.exchange(Reg.All)).data);
     this.update({ snapshot });
     // The supply pushes readings only during a session, so panel mode samples snapshots.
     if (this.state.panelMode) this.emitSample(snapshot.voltage, snapshot.current, snapshot.power);
@@ -158,12 +184,27 @@ export class Dps150 {
 
   async setVoltage(volts: number): Promise<void> {
     checkLimit('voltage', volts);
+    this.checkGuard('voltage', volts);
     await this.writeVerified(Reg.VoltageSet, float32(volts), (s) => near(s.voltageSet, volts));
   }
 
   async setCurrent(amps: number): Promise<void> {
     checkLimit('current', amps);
+    this.checkGuard('current', amps);
     await this.writeVerified(Reg.CurrentSet, float32(amps), (s) => near(s.currentSet, amps));
+  }
+
+  /** Changes both without the load ever seeing the old high voltage with the new high current. */
+  async setBoth(volts: number, amps: number): Promise<void> {
+    checkLimit('voltage', volts);
+    checkLimit('current', amps);
+    if (volts < (this.state.snapshot?.voltageSet ?? 0)) {
+      await this.setVoltage(volts);
+      await this.setCurrent(amps);
+    } else {
+      await this.setCurrent(amps);
+      await this.setVoltage(volts);
+    }
   }
 
   async setPreset(index: number, preset: Preset): Promise<void> {
@@ -199,41 +240,64 @@ export class Dps150 {
 
   /**
    * Switching on is sent once and never retried: the output may have tripped straight
-   * away, and a repeat would clear that trip and re-energise the load.
+   * away, and a repeat would clear that trip and re-energise the load. Check, command and
+   * read-back are one queued job, so a double press cannot slip past the check.
    */
   async setOutput(on: boolean, options: { clearTrip?: boolean } = {}): Promise<void> {
     if (!on) {
       await this.writeVerified(Reg.Output, Uint8Array.of(0), (s) => !s.output, 3);
       return;
     }
-    const before = await this.refresh();
-    if (before.protection !== 'none' && !options.clearTrip) throw new TripLatchedError(before.protection);
-    await this.enqueue(() => this.send(writeFrame(Reg.Output, Uint8Array.of(1))));
-    const after = await this.refresh();
-    if (after.protection !== 'none') throw new Error(`Output tripped immediately: ${after.protection}`);
-    if (!after.output) throw new Error('The supply did not turn its output on');
+    await this.enqueue(async () => {
+      const before = await this.readAll();
+      if (before.protection !== 'none' && !options.clearTrip) throw new TripLatchedError(before.protection);
+      if (before.output) return;
+      this.checkGuard('voltage', before.voltageSet);
+      this.checkGuard('current', before.currentSet);
+      // Until the read-back says otherwise, assume it is on. If the link drops here, it may be.
+      this.update({ snapshot: { ...before, output: true } });
+      await this.send(writeFrame(Reg.Output, Uint8Array.of(1)));
+      const after = await this.readAll();
+      if (after.protection !== 'none') throw new Error(`Output tripped immediately: ${after.protection}`);
+      if (!after.output) throw new Error('The supply did not turn its output on');
+    });
   }
 
-  private async writeVerified(
+  private checkGuard(name: 'voltage' | 'current', value: number): void {
+    const limit = this.guard[name];
+    if (limit === null || value <= limit + 0.0005) return;
+    const { label, unit } = LIMIT_LABELS[name];
+    throw new RangeError(`${label} ${+value.toFixed(3)}${unit} is above your safe limit of ${limit}${unit}. Change it in Settings if this is intended.`);
+  }
+
+  /** One queued job, so a retry can never overwrite a newer change. */
+  private writeVerified(
     reg: number, data: Uint8Array, applied: (s: Snapshot) => boolean, attempts = 2,
   ): Promise<void> {
-    for (let attempt = 0; attempt < attempts; attempt++) {
-      await this.enqueue(() => this.send(writeFrame(reg, data)));
-      if (applied(await this.refresh())) return;
-    }
-    throw new Error(`The supply did not accept the change to register 0x${reg.toString(16)}`);
-  }
-
-  private read(reg: number, attempts = 3): Promise<Frame> {
     return this.enqueue(async () => {
       for (let attempt = 0; attempt < attempts; attempt++) {
-        const reply = this.waitFor(reg);
-        await this.send(readFrame(reg));
-        const frame = await reply;
-        if (frame) return frame;
+        await this.send(writeFrame(reg, data));
+        if (applied(await this.readAll())) return;
       }
-      throw new Error('The supply is not responding');
+      throw new Error('The supply did not accept the change. Try again, and check the USB cable if it keeps happening.');
     });
+  }
+
+  private read(reg: number): Promise<Frame> {
+    return this.enqueue(() => this.exchange(reg));
+  }
+
+  /** Only inside a queued job. */
+  private async exchange(reg: number, attempts = 3): Promise<Frame> {
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      // No answer may mean the supply missed the session opening, not just the read.
+      if (attempt > 0) await this.send(sessionFrame(true));
+      const reply = this.waitFor(reg);
+      await this.send(readFrame(reg));
+      const frame = await reply;
+      if (frame) return frame;
+    }
+    throw new Error('The supply is not responding');
   }
 
   private waitFor(reg: number): Promise<Frame | null> {

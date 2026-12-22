@@ -41,7 +41,7 @@ describe('programs', () => {
     const { supply, device, signal } = await rig(resistor);
     const sent = supply.received.length;
     const bad = program({ steps: [{ kind: 'output', on: true }, { kind: 'set', voltage: 31, current: 1, seconds: 1 }] });
-    expect(() => validateProgram(bad)).toThrow(/Step 2: voltage/);
+    expect(() => validateProgram(bad)).toThrow(/Step 2: Voltage must be 0 to 30 V/);
     await expect(runProgram(device, bad, signal)).rejects.toThrow(/Step 2/);
     expect(supply.received.length).toBe(sent);
   });

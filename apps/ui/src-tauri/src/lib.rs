@@ -20,6 +20,7 @@ pub fn run() {
             save_text,
             remote::remote_start,
             remote::remote_stop,
+            remote::remote_answer,
             remote::remote_send,
             remote::remote_kick,
         ]);

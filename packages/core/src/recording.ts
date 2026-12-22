@@ -25,6 +25,9 @@ export class Recording {
   ampHours = 0;
   wattHours = 0;
 
+  /** Added to incoming times after the system clock was set back. */
+  private shift = 0;
+
   constructor(readonly maxSamples = Infinity) {}
 
   get length(): number {
@@ -34,15 +37,15 @@ export class Recording {
   add(sample: Sample): void {
     const last = this.length - 1;
     if (last >= 0) {
-      const ms = sample.time - this.time[last]!;
-      if (ms < 0) return;
+      if (sample.time + this.shift < this.time[last]!) this.shift = this.time[last]! - sample.time;
+      const ms = sample.time + this.shift - this.time[last]!;
       if (ms <= MAX_GAP_MS) {
         const hours = ms / 3_600_000;
         this.ampHours += ((this.current[last]! + sample.current) / 2) * hours;
         this.wattHours += ((this.power[last]! + sample.power) / 2) * hours;
       }
     }
-    this.time.push(sample.time);
+    this.time.push(sample.time + this.shift);
     this.voltage.push(sample.voltage);
     this.current.push(sample.current);
     this.power.push(sample.power);
@@ -80,6 +83,48 @@ export class Recording {
   toJSON() {
     const { time, voltage, current, power, ampHours, wattHours } = this;
     return { time, voltage, current, power, ampHours, wattHours };
+  }
+
+  /** Nearest sample to a moment, for cursors. */
+  indexAt(time: number): number {
+    let low = 0, high = this.length - 1;
+    if (high < 0) return -1;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (this.time[middle]! < time) low = middle + 1;
+      else high = middle;
+    }
+    return low > 0 && time - this.time[low - 1]! <= this.time[low]! - time ? low - 1 : low;
+  }
+
+  /** Samples between two moments, with charge and energy integrated for that part only. */
+  slice(from: number, to: number): Recording {
+    const part = new Recording();
+    for (let i = 0; i < this.length; i++) {
+      const time = this.time[i]!;
+      if (time >= from && time <= to) part.add({ time, voltage: this.voltage[i]!, current: this.current[i]!, power: this.power[i]! });
+    }
+    return part;
+  }
+
+  /** Reads an exported file. Totals are recomputed, so a file cannot carry wrong ones. */
+  static parse(text: string): { name: string; recording: Recording } {
+    let data: Record<string, unknown>;
+    try {
+      data = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      throw new Error('This is not a WattEver recording (JSON expected)');
+    }
+    const columns = (['time', 'voltage', 'current', 'power'] as const).map((key) => data?.[key]);
+    const [time] = columns;
+    const valid = columns.every((c) => Array.isArray(c) && c.length === (time as unknown[]).length && c.every((v) => Number.isFinite(v)));
+    if (!Array.isArray(time) || !valid) throw new Error('This is not a WattEver recording');
+    if (time.length < 2) throw new Error('This recording has no data');
+    if (time.some((t: number, i) => Math.abs(t) > 8.64e15 || (i > 0 && t < time[i - 1]))) throw new Error('This recording has times out of order');
+    const recording = new Recording();
+    const [, voltage, current, power] = columns as number[][];
+    time.forEach((t: number, i) => recording.add({ time: t, voltage: voltage![i]!, current: current![i]!, power: power![i]! }));
+    return { name: typeof data.name === 'string' && data.name.trim() ? data.name.trim().slice(0, 100) : 'Imported recording', recording };
   }
 
   static from(data: ReturnType<Recording['toJSON']>): Recording {

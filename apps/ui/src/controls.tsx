@@ -19,6 +19,11 @@ export function NumberField({ label, unit, value, min, max, step, digits = 2, di
   const id = inputId ?? fallbackId;
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    // Changed elsewhere, such as by a preset: an old draft would look like the active setting.
+    if (document.activeElement !== input.current) setDraft(null);
+  }, [value]);
   const parsed = Number((draft ?? '').replace(',', '.'));
   const invalid = draft !== null && (draft.trim() === '' || !Number.isFinite(parsed) || parsed < min || parsed > max);
 
@@ -27,15 +32,16 @@ export function NumberField({ label, unit, value, min, max, step, digits = 2, di
     setBusy(true);
     const ok = await onCommit(parsed);
     setBusy(false);
-    if (ok) setDraft(null);
+    // Keep anything typed while this was being sent.
+    if (ok) setDraft((now) => (now === draft ? null : now));
   };
   return (
     <form className="field" onSubmit={(e) => { e.preventDefault(); void commit(); }}>
       <label htmlFor={id}>{label}</label>
       <div className="entry">
         <input
-          id={id} inputMode="decimal" autoComplete="off" disabled={disabled} aria-invalid={invalid}
-          aria-describedby={invalid ? `${id}-hint` : undefined}
+          ref={input} id={id} inputMode="decimal" autoComplete="off" disabled={disabled} aria-invalid={invalid}
+          aria-describedby={draft !== null ? `${id}-hint` : undefined}
           value={draft ?? value.toFixed(digits)}
           onFocus={(e) => e.target.select()}
           onChange={(e) => setDraft(e.target.value)}
@@ -51,14 +57,22 @@ export function NumberField({ label, unit, value, min, max, step, digits = 2, di
         <span className="unit">{unit}</span>
         <button type="submit" disabled={disabled || draft === null || invalid || busy}>Set</button>
       </div>
-      {invalid && <p id={`${id}-hint`} className="hint">Enter {min} to {max} {unit}</p>}
+      {invalid ? <p id={`${id}-hint`} className="hint">Enter {min} to {max} {unit}</p>
+        : draft !== null && !busy && <p id={`${id}-hint`} className="note">Not set yet. Now {value.toFixed(digits)} {unit}</p>}
     </form>
   );
 }
 
 export function Dialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { if (!ref.current!.open) ref.current!.showModal(); }, []);
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const dialog = ref.current!;
+    if (!dialog.open) dialog.showModal();
+    // showModal focuses the first button, which is not always the safe one.
+    dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    return () => opener?.focus();
+  }, []);
   return (
     <dialog ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}>
       <h2>{title}</h2>

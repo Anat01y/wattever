@@ -1,20 +1,21 @@
 import { useState } from 'react';
 import { CHEMISTRIES, planCharge, type ChargePlan, type ChargeSettings, type Chemistry } from '@wattever/core';
 import { Num } from './AutomatePanel';
-import { cancelJob, startCharge, useApp } from './store';
+import { cancelJob, editBattery, startCharge, useApp } from './store';
 
-export function BatteryPanel() {
-  const { job, device, simulated } = useApp();
-  const [settings, setSettings] = useState<ChargeSettings>({ chemistry: 'li-ion', cells: 1, capacityAh: 2, chargeAmps: 1 });
+export function BatteryPanel({ onInfo }: { onInfo: () => void }) {
+  const { job, device, simulated, battery } = useApp();
   const [confirmed, setConfirmed] = useState(false);
   const s = device.snapshot;
   const connected = device.status === 'connected' && s !== null;
   const running = job?.kind === 'charge' ? job : null;
-  const change = (next: Partial<ChargeSettings>) => { setSettings({ ...settings, ...next }); setConfirmed(false); };
+  // While charging, always show what is really running.
+  const settings = running?.settings ?? battery;
+  const change = (next: Partial<ChargeSettings>) => { editBattery({ ...settings, ...next }); setConfirmed(false); };
 
   let plan: ChargePlan | null = null;
   let problem: string | null = null;
-  try { plan = planCharge(settings, connected ? s.maxVoltage : 30); } catch (error) { problem = (error as Error).message; }
+  try { plan = running?.plan ?? planCharge(settings, connected ? s.maxVoltage : 30); } catch (error) { problem = (error as Error).message; }
 
   return (
     <div className="battery">
@@ -45,11 +46,17 @@ export function BatteryPanel() {
           </dl>
         )}
         <div className="warning">
+          <p><strong>A battery can damage the supply.</strong> If input power is lost, the battery can feed back into the supply and its USB-C charger. FNIRSI recommends a Schottky diode on the output. Disconnect the battery before you unplug the supply.</p>
+          <button onClick={onInfo}>Read the details</button>
+        </div>
+        <div className="warning">
           <p><strong>Stay with a charging battery.</strong> This app can’t see cell temperature or balance cells. Keep it open and in front: if it closes, is suspended or the cable is pulled, the supply keeps charging with no cutoff. Use packs with a protection circuit.</p>
         </div>
         {running ? (
           <>
-            <p role="status">{{ checking: 'Checking the battery', charging: 'Charging at constant current', 'topping up': 'Topping up at constant voltage' }[running.phase]}: {s?.voltage.toFixed(3)} V, {s?.current.toFixed(3)} A</p>
+            <p>{{ checking: 'Checking the battery', charging: 'Charging at constant current', 'topping up': 'Topping up at constant voltage' }[running.phase]}: {s?.voltage.toFixed(3)} V, {s?.current.toFixed(3)} A</p>
+            <p>{Math.floor((Date.now() - running.startedAt) / 60_000)} min, {Math.max(0, ((s?.ampHours ?? 0) - running.startAh) * 1000).toFixed(1)} mAh delivered</p>
+            <p className="sr-only" role="status">{running.phase}</p>
             <button className="danger big" onClick={cancelJob}>Stop charging</button>
           </>
         ) : (

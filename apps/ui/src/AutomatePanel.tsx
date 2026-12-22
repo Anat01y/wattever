@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { validateProgram, type Program, type Step, type StopConditions } from '@wattever/core';
-import { cancelJob, startProgram, useApp } from './store';
+import { STOP_LABELS, parseProgram, validateProgram, type Program, type Step, type StopConditions } from '@wattever/core';
+import { download, pickText } from './HistoryPanel';
+import { loadPrograms, savePrograms } from './programs';
+import { cancelJob, editProgram, showError, startProgram, useApp } from './store';
 
 const KINDS: Record<Step['kind'], { label: string; create: () => Step }> = {
   set: { label: 'Hold', create: () => ({ kind: 'set', voltage: 5, current: 0.5, seconds: 5 }) },
@@ -8,32 +10,8 @@ const KINDS: Record<Step['kind'], { label: string; create: () => Step }> = {
   sweep: { label: 'Sweep', create: () => ({ kind: 'sweep', quantity: 'voltage', from: 1, to: 5, step: 0.5, dwellSeconds: 1 }) },
   output: { label: 'Output', create: () => ({ kind: 'output', on: true }) },
 };
-const STOPS: { key: keyof StopConditions; label: string; unit: string }[] = [
-  { key: 'currentAbove', label: 'Current above', unit: 'A' },
-  { key: 'currentBelow', label: 'Current below', unit: 'A' },
-  { key: 'voltageAbove', label: 'Voltage above', unit: 'V' },
-  { key: 'temperatureAbove', label: 'Supply temperature above', unit: '°C' },
-  { key: 'ampHours', label: 'Charge delivered', unit: 'Ah' },
-  { key: 'seconds', label: 'Total time', unit: 's' },
-];
-const STARTER: Program = {
-  name: 'Voltage sweep', repeat: 1, stop: { currentAbove: 1 },
-  steps: [
-    { kind: 'set', voltage: 1, current: 0.5, seconds: 0 },
-    { kind: 'output', on: true },
-    { kind: 'sweep', quantity: 'voltage', from: 1, to: 5, step: 0.5, dwellSeconds: 1 },
-  ],
-};
-const KEY = 'wattever.programs';
-
-function loadPrograms(): Program[] {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? '[]') as Program[];
-    return Array.isArray(saved) ? saved.filter((p) => p && Array.isArray(p.steps) && p.stop) : [];
-  } catch {
-    return [];
-  }
-}
+const STOP_UNITS: Record<keyof StopConditions, string> = { currentAbove: 'A', currentBelow: 'A', voltageAbove: 'V', temperatureAbove: '°C', ampHours: 'Ah', seconds: 's' };
+const STOPS = Object.keys(STOP_LABELS) as (keyof StopConditions)[];
 
 export function Num({ label, unit, value, onChange, optional }: {
   label: string; unit?: string; value: number | undefined; optional?: boolean; onChange: (value: number | undefined) => void;
@@ -52,35 +30,52 @@ export function Num({ label, unit, value, onChange, optional }: {
 }
 
 export function AutomatePanel() {
-  const { job, device } = useApp();
+  const app = useApp();
+  const { job, device } = app;
   const [saved, setSaved] = useState(loadPrograms);
-  const [program, setProgram] = useState<Program>(() => saved[0] ?? STARTER);
+  const [deleted, setDeleted] = useState<Program[] | null>(null);
   const [version, setVersion] = useState(0); // Remounts the inputs when another program is opened.
   const connected = device.status === 'connected';
   const running = job?.kind === 'program' ? job : null;
+  const program = running?.program ?? app.program;
+  const setProgram = editProgram;
 
   let problem: string | null = null;
   try { validateProgram(program); } catch (error) { problem = (error as Error).message; }
 
   const setStep = (index: number, step: Step) => setProgram({ ...program, steps: program.steps.map((s, i) => (i === index ? step : s)) });
   const replaceSteps = (steps: Step[]) => { setProgram({ ...program, steps }); setVersion(version + 1); };
-  const store = (programs: Program[]) => { localStorage.setItem(KEY, JSON.stringify(programs)); setSaved(programs); };
+  const store = (programs: Program[]) => {
+    try { savePrograms(programs); setSaved(programs); } catch (error) { showError(error); }
+  };
   const open = (next: Program) => { setProgram(next); setVersion(version + 1); };
+  const importFile = async () => {
+    try {
+      const text = await pickText('.json,application/json');
+      if (text !== null) open(parseProgram(text));
+    } catch (error) {
+      showError(error);
+    }
+  };
 
   return (
     <div className="automate">
       <section>
         <div className="toolbar">
           <label className="num wide"><span>Program name</span>
-            <input value={program.name} maxLength={60} onChange={(e) => setProgram({ ...program, name: e.target.value })} />
+            <input disabled={!!running} value={program.name} maxLength={60} onChange={(e) => setProgram({ ...program, name: e.target.value })} />
           </label>
-          <button disabled={!program.name.trim() || !!problem} onClick={() => store([program, ...saved.filter((p) => p.name !== program.name)])}>Save</button>
+          <button disabled={!program.name.trim() || !!problem} onClick={() => store([program, ...saved.filter((p) => p.name !== program.name)])}>
+            {saved.some((p) => p.name === program.name) ? 'Update saved' : 'Save'}
+          </button>
+          <button disabled={!!problem} onClick={() => download(`${program.name}.json`, JSON.stringify(program, null, 2), 'application/json')}>Export</button>
+          <button disabled={!!running} onClick={() => void importFile()}>Import</button>
         </div>
         <ol key={version}>
           {program.steps.map((step, i) => (
             <li key={i} aria-current={running?.step === i ? 'step' : undefined}>
               <strong>{i + 1}. {KINDS[step.kind].label}</strong>
-              <StepFields step={step} onChange={(next) => setStep(i, next)} />
+              <fieldset className="fields" disabled={!!running}><StepFields step={step} onChange={(next) => setStep(i, next)} /></fieldset>
               <div className="row-actions">
                 <button aria-label={`Move step ${i + 1} up`} disabled={i === 0 || !!running} onClick={() => {
                   const steps = [...program.steps];
@@ -98,28 +93,31 @@ export function AutomatePanel() {
           ))}
         </div>
       </section>
-      <aside>
+      <div className="run-bar">
         {running
           ? <button className="danger big" onClick={cancelJob}>Stop and turn output off</button>
           : <button className="primary big" disabled={!connected || !!problem || !!job} onClick={() => void startProgram(program)}>Run program</button>}
         {!connected && <p className="note">Connect a supply or the simulator on the Control tab first.</p>}
         {problem && <p className="hint" role="status">{problem}</p>}
-        {running && <p role="status">Step {running.step + 1} of {program.steps.length}, cycle {running.cycle + 1} of {program.repeat}, {Math.floor(running.elapsedSeconds)} s</p>}
+        {running && <p>Step {running.step + 1} of {program.steps.length}, cycle {running.cycle + 1} of {program.repeat}, {Math.floor(running.elapsedSeconds)} s</p>}
+      </div>
+      <aside>
         <p className="note">The output turns off when a program ends, stops or fails. Keep this app open and in front: if it closes, is suspended or the cable is pulled, the supply keeps running at its last setting, so don’t leave a risky load unattended.</p>
-        <div key={version} className="stack">
+        <fieldset key={version} disabled={!!running}>
           <Num label="Repeat" value={program.repeat} onChange={(v) => setProgram({ ...program, repeat: v ?? NaN })} />
           <h2>Stop early when</h2>
-          {STOPS.map(({ key, label, unit }) => (
-            <Num key={key} label={label} unit={unit} optional value={program.stop[key]} onChange={(v) => setProgram({ ...program, stop: { ...program.stop, [key]: v } })} />
+          {STOPS.map((key) => (
+            <Num key={key} label={STOP_LABELS[key]} unit={STOP_UNITS[key]} optional value={program.stop[key]} onChange={(v) => setProgram({ ...program, stop: { ...program.stop, [key]: v } })} />
           ))}
-        </div>
+        </fieldset>
         {saved.length > 0 && <h2>Saved programs</h2>}
         {saved.map((p) => (
           <div className="saved" key={p.name}>
             <button disabled={!!running} onClick={() => open(p)}>{p.name}</button>
-            <button aria-label={`Delete ${p.name}`} onClick={() => store(saved.filter((other) => other !== p))}>Delete</button>
+            <button aria-label={`Delete ${p.name}`} onClick={() => { setDeleted(saved); store(saved.filter((other) => other !== p)); }}>Delete</button>
           </div>
         ))}
+        {deleted && <button onClick={() => { store(deleted); setDeleted(null); }}>Undo delete</button>}
       </aside>
     </div>
   );

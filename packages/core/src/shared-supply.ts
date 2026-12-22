@@ -7,6 +7,8 @@ import {
 const PROTECTION_REGS = new Map<number, keyof Protections>([
   [Reg.Ovp, 'ovp'], [Reg.Ocp, 'ocp'], [Reg.Opp, 'opp'], [Reg.Otp, 'otp'], [Reg.Lvp, 'lvp'],
 ]);
+/** A real phone waits for each answer. More than this many waiting frames is a flood. */
+const MAX_WAITING = 64;
 const text = (value: string) => Uint8Array.from(value, (c) => c.charCodeAt(0));
 
 export interface SharedSupplyOptions {
@@ -23,6 +25,10 @@ export interface SharedSupplyOptions {
 export class SharedSupply {
   private readonly parser = new FrameParser(HOST);
   private session = false;
+  private closed = false;
+  private waiting = 0;
+  /** Whether the last state the remote received showed a trip. */
+  private sawTrip = false;
   private queue: Promise<void> = Promise.resolve();
   private readonly stopSamples: () => void;
 
@@ -39,17 +45,22 @@ export class SharedSupply {
 
   receive(bytes: Uint8Array): void {
     for (const frame of this.parser.push(bytes)) {
+      if (this.closed || this.waiting >= MAX_WAITING) return;
+      this.waiting++;
       // In order, so a read that follows a write sees its result.
-      this.queue = this.queue.then(() => this.handle(frame)).catch(() => undefined);
+      this.queue = this.queue.then(() => this.handle(frame)).catch(() => undefined).finally(() => { this.waiting--; });
     }
   }
 
+  /** Final: frames that are still waiting are dropped. */
   close(): void {
+    this.closed = true;
     this.session = false;
     this.stopSamples();
   }
 
   private async handle({ cmd, reg, data }: Frame): Promise<void> {
+    if (this.closed) return;
     if (cmd === Cmd.Session) this.session = data[0] === 1;
     else if (this.session && cmd === Cmd.Read) this.read(reg);
     // A refused write is not reported: the remote reads back, sees no change and says so.
@@ -62,7 +73,10 @@ export class SharedSupply {
     if (reg === Reg.Model) this.reply(reg, text(info.model));
     else if (reg === Reg.Hardware) this.reply(reg, text(info.hardware));
     else if (reg === Reg.Firmware) this.reply(reg, text(info.firmware));
-    else if (reg === Reg.All) this.reply(reg, encodeSnapshot(snapshot));
+    else if (reg === Reg.All) {
+      this.sawTrip = snapshot.protection !== 'none';
+      this.reply(reg, encodeSnapshot(snapshot));
+    }
   }
 
   private async write(reg: number, data: Uint8Array): Promise<void> {
@@ -72,8 +86,8 @@ export class SharedSupply {
       return device.setOutput(false);
     }
     if (this.options.isBusy()) return;
-    // The remote only sends "on" after a trip once its user has acknowledged it.
-    if (reg === Reg.Output && data[0] === 1) return device.setOutput(true, { clearTrip: true });
+    // The remote asks its user before clearing a trip, but only one it has been shown.
+    if (reg === Reg.Output && data[0] === 1) return device.setOutput(true, { clearTrip: this.sawTrip });
     if (data.length === 4) {
       // Undo float32 rounding, which would push 5.1 A just over its own limit.
       const value = +readFloat(data).toFixed(4);

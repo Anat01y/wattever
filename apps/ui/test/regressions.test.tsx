@@ -1,0 +1,101 @@
+// @vitest-environment happy-dom
+// Bugs found in review, each reproduced before it was fixed.
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Cmd, Reg, SimulatedSupply, planCharge } from '@wattever/core';
+const h = vi.hoisted(() => ({ tauri: false, saves: [] as any[], saveDelay: 0, saveFail: false, close: null as any, destroyed: 0, sims: [] as any[] }));
+vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => h.tauri, invoke: async () => undefined, Channel: class {} }));
+vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ onCloseRequested: async (f: any) => { h.close = f; }, destroy: async () => { h.destroyed++; } }) }));
+vi.mock('../src/history', () => ({ saveRecording: async (_n: string, r: any) => { await new Promise((x) => setTimeout(x, h.saveDelay)); if (h.saveFail) throw new Error('quota'); h.saves.push(r); }, listRecordings: async () => [],
+  recoverDrafts: async () => 0, Draft: class { save() {} async discard() {} } }));
+vi.mock('../src/Graph', () => ({ Graph: () => null }));
+vi.mock('@wattever/core', async (o) => { const m = await o<any>(); return { ...m, SimulatedSupply: class extends m.SimulatedSupply { constructor(...a: any[]) { super(...a); h.sims.push(this); } } }; });
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+let S: typeof import('../src/store'); let unmount = () => {}; let ui: HTMLElement;
+async function start(render = false) {
+  vi.resetModules(); h.sims.length = 0; h.saves.length = 0; h.saveDelay = 0; h.saveFail = false; h.destroyed = 0; localStorage.clear(); document.body.innerHTML = '';
+  S = await import('../src/store');
+  if (render) {
+    const { App } = await import('../src/App'); const { createRoot } = await import('react-dom/client'); const R = await import('react');
+    ui = document.body.appendChild(document.createElement('div')); const root = createRoot(ui);
+    await R.act(async () => root.render(R.createElement(App))); unmount = () => root.unmount();
+    act2 = R.act as any;
+  }
+  await (render ? act2!(() => S.connectSimulator()) : S.connectSimulator());
+}
+let act2: undefined | ((f: () => any) => Promise<any>);
+afterEach(async () => { h.tauri = false; const stop = async () => { S.cancelJob(); await S.disconnect(true); await wait(20); unmount(); }; await (act2 ? act2(stop) : stop()); unmount = () => {}; });
+const click = (t: string) => act2!(async () => { const b = [...ui.querySelectorAll('button')].find((x) => x.textContent!.trim().startsWith(t))!; if (!b) throw new Error('no ' + t); b.click(); await wait(20); });
+const type = (el: HTMLInputElement, v: string) => act2!(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); });
+const sup = () => h.sims.at(-1) as SimulatedSupply;
+const hold = { name: 'p', repeat: 1, stop: {}, steps: [{ kind: 'output', on: true }, { kind: 'set', voltage: 5, current: 1, seconds: 60 }] } as any;
+
+it('unsaved program survives a tab change while running', async () => {
+  await start(true); await click('Automate');
+  const v = () => [...ui.querySelectorAll('.automate ol input')].map((i: any) => i.value).join();
+  await type(ui.querySelectorAll<HTMLInputElement>('.automate ol input')[2]!, '30');
+  const before = v(); await click('Run program'); await click('Control'); await click('Automate');
+  expect([v(), !!ui.querySelector('[aria-current=step]')]).toEqual([before, true]);
+}, 15000);
+
+it('battery panel shows the running plan after a tab change', async () => {
+  await start(true); await click('Battery');
+  await act2!(async () => { const s = ui.querySelector('select')!; s.value = 'lifepo4'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  await act2!(async () => { ui.querySelector<HTMLInputElement>('.battery input[type=checkbox]')!.click(); });
+  const v = () => ui.querySelector('.battery dl')!.textContent; const before = v();
+  await click('Charge a simulated'); await click('Control'); await click('Battery');
+  expect(ui.textContent).toContain('Stop charging'); expect(v()).toBe(before);
+}, 15000);
+
+it('banner does not claim output off when the link drops right after switch-on', async () => {
+  await start(true);
+  await act2!(async () => { const p = S.toggleOutput(); while (!sup().output) await wait(2); sup().unplug(); await p; });
+  expect(sup().output).toBe(true); expect(ui.querySelector('.danger')!.textContent).not.toContain('The output was off');
+}, 15000);
+
+it('typing during a pending Set is kept', async () => {
+  await start(true); const f = () => document.getElementById('set-voltage') as HTMLInputElement;
+  await type(f(), '5'); await act2!(async () => { f().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await wait(20); });
+  await type(f(), '1'); await act2!(() => wait(600)); expect(f().value).toBe('1');
+}, 15000);
+
+it('manual recording continues after a job', async () => {
+  await start(); S.startRecording();
+  await S.startProgram({ ...hold, steps: [{ kind: 'set', voltage: 5, current: 1, seconds: 1 }] });
+  expect(S.getApp().recordingSince).not.toBeNull();
+}, 15000);
+
+it('failed save keeps the data', async () => {
+  await start(); S.startRecording(); await wait(1300); h.saveFail = true; await S.stopRecording(); h.saveFail = false; await S.stopRecording();
+  expect([S.getApp().error, h.saves.length]).toEqual([expect.any(String), 1]);
+}, 15000);
+
+it('panel mode stays off during a second job', async () => {
+  await start(); await S.run((d) => d.setPanelMode(true)); h.saveDelay = 300;
+  const first = S.startProgram({ ...hold, steps: [{ kind: 'set', voltage: 5, current: 1, seconds: 1 }] });
+  while (S.getApp().job) await wait(5); void S.startProgram(hold); await first; await wait(700);
+  expect([S.getApp().job !== null, S.getApp().device.panelMode]).toEqual([true, false]);
+}, 15000);
+
+it('quit during a job never leaves output on', async () => {
+  h.tauri = true; await start(); await wait(50);
+  void S.startProgram({ ...hold, steps: [{ kind: 'set', voltage: 5, current: 1, seconds: 1 }, ...hold.steps] });
+  let stop = false; h.destroyed = 0; await wait(400);
+  await h.close({ preventDefault() {} }); void stop;
+  const r = { destroyed: h.destroyed, jobStillRunning: S.getApp().job !== null, sessionClosed: sup().received.filter((f) => f.cmd === Cmd.Session).at(-1)!.data[0] === 0 };
+  expect(r).toEqual({ destroyed: 1, jobStillRunning: false, sessionClosed: true });
+}, 15000);
+it('quit just as a program switches on', async () => {
+  h.tauri = true; await start(); await wait(50); h.destroyed = 0;
+  void S.startProgram(hold); while (!sup().output) await wait(1);
+  await h.close({ preventDefault() {} });
+  expect({ destroyed: h.destroyed, outputAtExit: sup().output, asked: S.getApp().dialog }).not.toEqual({ destroyed: 1, outputAtExit: true, asked: null });
+}, 15000);
+
+it('wake lock is re-acquired when the page returns', async () => {
+  let n = 0; Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => { n++; return { release: async () => {} }; } } });
+  await start(); void S.startProgram(hold); await wait(100);
+  for (const s of ['hidden', 'visible']) { Object.defineProperty(document, 'visibilityState', { configurable: true, value: s }); document.dispatchEvent(new Event('visibilitychange')); }
+  await wait(50); expect(n).toBe(2);
+}, 15000);
+void Reg; void planCharge; void beforeEach;

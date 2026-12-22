@@ -4,9 +4,12 @@ import {
   type ChargePlan, type ChargeSettings, type DeviceState, type Program, type SimulatedLoad, type Transport,
 } from '@wattever/core';
 import { isTauri } from '@tauri-apps/api/core';
-import { saveRecording } from './history';
+import { chime } from './alerts';
+import { Draft, recoverDrafts, saveRecording } from './history';
+import { getGuard } from './preferences';
 import { isAndroidApp, isDesktopApp } from './platform';
 import { startSharing, type Sharing } from './sharing';
+import { STARTER, loadPrograms } from './programs';
 import { AndroidSerialTransport } from './transports/android-serial';
 import { RemoteTransport, isRemote } from './transports/remote';
 import { TauriSerialTransport } from './transports/tauri-serial';
@@ -16,8 +19,8 @@ import { WebUsbTransport } from './transports/web-usb';
 const IDLE: DeviceState = { status: 'disconnected', info: null, snapshot: null, panelMode: false, lostReason: null };
 
 export type Job =
-  | { kind: 'program'; step: number; cycle: number; elapsedSeconds: number }
-  | { kind: 'charge'; phase: 'checking' | 'charging' | 'topping up' };
+  | { kind: 'program'; program: Program; step: number; cycle: number; elapsedSeconds: number }
+  | { kind: 'charge'; plan: ChargePlan; settings: ChargeSettings; startedAt: number; startAh: number; phase: 'checking' | 'charging' | 'topping up' };
 
 export interface AppState {
   device: DeviceState;
@@ -31,11 +34,17 @@ export interface AppState {
   notice: string | null;
   job: Job | null;
   sharing: Sharing | null;
+  /** Edits live here and not in the panels, so changing tabs never loses them. */
+  program: Program;
+  battery: ChargeSettings;
+  /** Recordings that could not be saved yet. */
+  unsaved: number;
   dialog: null | { kind: 'trip'; protection: string } | { kind: 'disconnect'; quit?: boolean };
 }
 
 let state: AppState = {
   device: IDLE, simulated: false, tick: 0, recordingSince: null, historyVersion: 0, error: null, notice: null, job: null, sharing: null, dialog: null,
+  program: loadPrograms()[0] ?? STARTER, battery: { chemistry: 'li-ion', cells: 1, capacityAh: 2, chargeAmps: 1 }, unsaved: 0,
 };
 const listeners = new Set<() => void>();
 const set = (change: Partial<AppState>) => {
@@ -48,10 +57,14 @@ const subscribe = (listener: () => void) => {
 };
 export const useApp = () => useSyncExternalStore(subscribe, () => state);
 export const getApp = () => state;
+export const editProgram = (program: Program) => set({ program });
+export const editBattery = (battery: ChargeSettings) => set({ battery });
 
 /** About 14 hours of live data at two samples a second. */
 export let live = new Recording(100_000);
 let recording: Recording | null = null;
+let recordingName: string | null = null;
+let draft: Draft | null = null;
 let device: Dps150 | null = null;
 let simulator: SimulatedSupply | null = null;
 
@@ -69,6 +82,7 @@ export async function run(action: (device: Dps150) => Promise<unknown>): Promise
   }
   try {
     await action(device);
+    if (state.error) set({ error: null });
     return true;
   } catch (error) {
     if (error instanceof TripLatchedError) set({ dialog: { kind: 'trip', protection: error.protection } });
@@ -79,12 +93,17 @@ export async function run(action: (device: Dps150) => Promise<unknown>): Promise
 
 async function connect(transport: Transport, simulated: boolean): Promise<void> {
   const next = new Dps150(transport);
+  next.guard = getGuard();
   device = next;
   live = new Recording(100_000);
   set({ simulated, error: null, tick: 0 });
   next.onState((deviceState) => {
     if (device !== next) return;
+    const before = state.device;
     set({ device: deviceState });
+    const tripped = (s: DeviceState) => s.status === 'connected' && s.snapshot !== null && s.snapshot.protection !== 'none';
+    if (tripped(deviceState) && !tripped(before)) chime('alarm');
+    if (deviceState.lostReason && !before.lostReason) chime('alarm');
     if (deviceState.status === 'disconnected') {
       if (recording) void stopRecording();
       if (endShare) void stopShare();
@@ -92,7 +111,10 @@ async function connect(transport: Transport, simulated: boolean): Promise<void> 
   });
   next.onSample((sample) => {
     live.add(sample);
-    recording?.add(sample);
+    if (recording) {
+      recording.add(sample);
+      if (recording.length % 20 === 0) void draft?.save(recording);
+    }
     set({ tick: state.tick + 1 });
   });
   try {
@@ -103,7 +125,7 @@ async function connect(transport: Transport, simulated: boolean): Promise<void> 
 }
 
 async function chooseUsb(): Promise<Transport> {
-  if (usbSupport === 'serial') return WebSerialTransport.choose();
+  if (usbSupport === 'serial') return (await WebSerialTransport.known()) ?? WebSerialTransport.choose();
   if (usbSupport === 'usb') return WebUsbTransport.choose();
   const Native = isAndroidApp ? AndroidSerialTransport : TauriSerialTransport;
   const ports = await Native.ports();
@@ -167,6 +189,7 @@ export async function disconnect(outputOff: boolean): Promise<void> {
 
 async function quitApp(): Promise<void> {
   await stopRecording();
+  if (state.unsaved) return; // Shown with a retry. Closing again quits anyway.
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
   await getCurrentWindow().destroy();
 }
@@ -176,11 +199,14 @@ if (isDesktopApp) {
     getCurrentWindow().onCloseRequested(async (event) => {
       if (state.device.status !== 'connected') return;
       event.preventDefault();
-      if (state.device.snapshot?.output) set({ dialog: { kind: 'disconnect', quit: true } });
-      else {
-        await run((d) => d.disconnect()); // Closing the session unlocks the front panel.
-        await quitApp();
+      const outputOn = () => state.device.snapshot?.output === true;
+      if (!outputOn() && state.job) {
+        cancelJob();
+        await jobDone;
       }
+      if (outputOn()) set({ dialog: { kind: 'disconnect', quit: true } });
+      // Closing the session unlocks the front panel. If that fails, stay open and say so.
+      else if (state.device.status !== 'connected' || await run((d) => d.disconnect())) await quitApp();
     }));
 }
 
@@ -195,29 +221,45 @@ let abort: AbortController | null = null;
 let jobDone: Promise<void> = Promise.resolve();
 export const cancelJob = () => abort?.abort();
 
-function startJob(first: Job, work: (device: Dps150, signal: AbortSignal) => Promise<string>): Promise<void> {
+/** A sleeping screen can suspend the page, and with it the checks that end the job. */
+let awake: Promise<WakeLockSentinel | null | undefined> | null = null;
+const stayAwake = () => { awake = navigator.wakeLock?.request('screen').catch(() => null) ?? null; };
+document.addEventListener('visibilitychange', () => {
+  // The browser drops the lock whenever the page is hidden.
+  if (state.job && document.visibilityState === 'visible') stayAwake();
+});
+
+function startJob(name: string, first: Job, work: (device: Dps150, signal: AbortSignal) => Promise<string>): Promise<void> {
   const target = device;
   if (!target || state.job) return Promise.resolve();
   const controller = new AbortController();
   abort = controller;
   set({ job: first, error: null, notice: null });
-  if (!recording) startRecording();
-  // A sleeping screen can suspend the page, and with it the checks that end the job.
-  const awake = navigator.wakeLock?.request('screen').catch(() => null);
+  // A recording the user started carries on afterwards.
+  const mine = !recording;
+  if (mine) startRecording(name);
+  const started = mine ? recording : null;
+  stayAwake();
   const panelMode = target.state.panelMode; // Jobs need the fast readings.
   jobDone = (panelMode ? target.setPanelMode(false) : Promise.resolve())
     .then(() => work(target, controller.signal))
-    .then((notice) => set({ job: null, notice }), (error: unknown) => set({ job: null, error: message(error) }))
-    .then(stopRecording)
-    .then(() => (panelMode && target.state.status === 'connected' ? target.setPanelMode(true) : undefined))
-    .catch((error: unknown) => set({ error: message(error) }))
-    .finally(() => void awake?.then((lock) => lock?.release()));
+    .then((notice): Partial<AppState> => ({ notice }), (error: unknown): Partial<AppState> => ({ error: message(error) }))
+    .then(async (result) => {
+      if (started && recording === started) await stopRecording();
+      if (panelMode && target.state.status === 'connected') {
+        await target.setPanelMode(true).catch((error: unknown) => { result.error ??= message(error); });
+      }
+      void awake?.then((lock) => lock?.release());
+      // Last, so the next job cannot start while this one is still putting things back.
+      set({ job: null, ...result });
+      chime(result.error ? 'alarm' : 'done');
+    });
   return jobDone;
 }
 
 export const startProgram = (program: Program) =>
-  startJob({ kind: 'program', step: 0, cycle: 0, elapsedSeconds: 0 }, async (target, signal) => {
-    const outcome = await runProgram(target, program, signal, { onProgress: (p) => set({ job: { kind: 'program', ...p } }) });
+  startJob(program.name, { kind: 'program', program, step: 0, cycle: 0, elapsedSeconds: 0 }, async (target, signal) => {
+    const outcome = await runProgram(target, program, signal, { onProgress: (p) => set({ job: { kind: 'program', program, ...p } }) });
     if (outcome.reason === 'stopped') return `${program.name} stopped: ${outcome.detail}. The output is off.`;
     return `${program.name} ${outcome.reason}. The output is off.`;
   });
@@ -230,33 +272,56 @@ export const startCharge = (plan: ChargePlan, settings: ChargeSettings) => {
       ohms: 0.1 * settings.cells, capacityAh: settings.capacityAh, charge: 0.5,
     };
   }
-  return startJob({ kind: 'charge', phase: 'checking' }, async (target, signal) => {
-    const outcome = await runCharge(target, plan, signal, { onPhase: (phase) => set({ job: { kind: 'charge', phase } }) });
+  const job = { kind: 'charge', plan, settings, startedAt: Date.now(), startAh: state.device.snapshot?.ampHours ?? 0 } as const;
+  const name = `${CHEMISTRIES[settings.chemistry].label.replace(/ \(.*/, '')} ${settings.cells}S charge`;
+  return startJob(name, { ...job, phase: 'checking' }, async (target, signal) => {
+    const outcome = await runCharge(target, plan, signal, { onPhase: (phase) => set({ job: { ...job, phase } }) });
     if (outcome.reason === 'limit') return `Charging stopped: ${outcome.detail}. The output is off.`;
     return outcome.reason === 'full' ? 'The battery is full. The output is off.' : 'Charging stopped. The output is off.';
   });
 };
+/** Applies new safe limits to the connected supply at once. */
+export const applyGuard = () => { if (device) device.guard = getGuard(); };
+export const turnOff = () => (state.job ? Promise.resolve(cancelJob()) : run((d) => d.setOutput(false)));
 export const dismissError = () => set({ error: null });
 export const closeDialog = () => set({ dialog: null });
 export const showError = (error: unknown) => set({ error: message(error) });
 
-export function startRecording(): void {
+export function startRecording(name: string | null = null): void {
   recording = new Recording();
+  recordingName = name;
+  draft = new Draft();
   set({ recordingSince: Date.now() });
 }
 
+type Finished = { recording: Recording; name: string; draft: Draft | null };
+let unsaved: Finished[] = [];
+
+/** Stops and saves. Anything that cannot be saved is kept, and tried again on the next call. */
 export async function stopRecording(): Promise<void> {
-  const finished = recording;
-  recording = null;
-  set({ recordingSince: null });
-  if (!finished || finished.length < 2) return;
-  try {
-    await saveRecording(`Recording ${new Date(finished.time[0]!).toLocaleString()}`, finished);
-    set({ historyVersion: state.historyVersion + 1 });
-  } catch (error) {
-    set({ error: `The recording could not be saved: ${message(error)}` });
+  if (recording) {
+    const finished = { recording, draft, name: `${recordingName ?? 'Recording'} ${new Date(recording.time[0] ?? Date.now()).toLocaleString()}` };
+    if (recording.length > 1) unsaved.push(finished);
+    else void draft?.discard().catch(() => undefined);
+    recording = draft = null;
+    set({ recordingSince: null });
   }
+  const waiting = unsaved;
+  unsaved = [];
+  for (const item of waiting) {
+    try {
+      await saveRecording(item.name, item.recording);
+      await item.draft?.discard().catch(() => undefined);
+      set({ historyVersion: state.historyVersion + 1, notice: state.notice ?? 'Recording saved. Open it under Recordings.' });
+    } catch (error) {
+      unsaved.push(item);
+      set({ error: `The recording could not be saved: ${message(error)}. It is kept while the app is open.` });
+    }
+  }
+  set({ unsaved: unsaved.length });
 }
+
+export const getUnsaved = (): readonly Finished[] => unsaved;
 
 export function clearGraph(): void {
   live = new Recording(100_000);
@@ -268,3 +333,9 @@ window.addEventListener('beforeunload', (event) => {
     event.preventDefault();
   }
 });
+
+if (!isRemote) {
+  void recoverDrafts().then((count) => {
+    if (count) set({ historyVersion: state.historyVersion + 1, notice: 'An unfinished recording was recovered. Open it under Recordings.' });
+  }).catch(() => undefined);
+}

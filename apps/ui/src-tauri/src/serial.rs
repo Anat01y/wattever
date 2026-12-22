@@ -85,6 +85,9 @@ pub fn serial_open(path: String, events: Channel<Event>, serial: State<Serial>) 
 
 #[tauri::command(async)]
 pub fn serial_write(bytes: Vec<u8>, serial: State<Serial>) -> Result<(), String> {
+    if !is_safe_frame(&bytes) {
+        return Err("That is not a supported command".into());
+    }
     let mut slot = serial.0.lock().unwrap();
     let connection = slot.as_mut().ok_or("Port is not open")?;
     connection.port.write_all(&bytes).map_err(|e| e.to_string())
@@ -97,7 +100,27 @@ pub fn serial_close(serial: State<Serial>) {
     }
 }
 
+/// One complete read, write or session frame. Command 0xC0 would put the supply into
+/// firmware-update mode, so it is refused here too and not only in the interface.
+fn is_safe_frame(bytes: &[u8]) -> bool {
+    matches!(bytes, [0xf1, 0xa1 | 0xb1 | 0xc1, _, len, rest @ ..] if rest.len() == *len as usize + 1)
+}
+
 fn shut(connection: Connection) {
     connection.stop.store(true, Ordering::Relaxed);
     let _ = connection.reader.join();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_safe_frame;
+
+    #[test]
+    fn only_single_known_frames_reach_the_supply() {
+        assert!(is_safe_frame(&[0xf1, 0xc1, 0, 1, 1, 2]));
+        assert!(is_safe_frame(&[0xf1, 0xb1, 193, 4, 0, 0, 0, 0, 197]));
+        assert!(!is_safe_frame(&[0xf1, 0xc0, 0, 1, 1, 2]));
+        assert!(!is_safe_frame(&[0xf1, 0xc1, 0, 1, 1, 2, 0xf1, 0xc0, 0, 1, 1, 2]));
+        assert!(!is_safe_frame(&[0xf1, 0xb1, 193]));
+    }
 }

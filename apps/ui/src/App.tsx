@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react';
-import { LIMITS, type Protections, type Snapshot } from '@wattever/core';
+import { LIMITS, type Guard, type Protections, type Snapshot } from '@wattever/core';
 import { AutomatePanel } from './AutomatePanel';
 import { BatteryPanel } from './BatteryPanel';
 import { Dialog, NumberField } from './controls';
 import { Graph } from './Graph';
+import { InfoPanel } from './InfoPanel';
+import { getGuard, isBatteryNoteRead, markBatteryNoteRead, setGuard, setSound, soundOn } from './preferences';
+import { answerPhone } from './sharing';
+import { setTheme, useTheme, type Theme } from './theme';
 import { SharePanel } from './SharePanel';
 import { isDesktopApp } from './platform';
 import { isRemote } from './transports/remote';
 import { HistoryPanel, exportRecording } from './HistoryPanel';
 import {
-  clearGraph, closeDialog, connectRemote, connectSimulator, connectUsb, disconnect, dismissError, dismissNotice, live, requestDisconnect, run,
-  setSimulatedLoad, startRecording, stopRecording, toggleOutput, usbSupport, useApp,
+  applyGuard, clearGraph, closeDialog, connectRemote, connectSimulator, connectUsb, disconnect, dismissError, dismissNotice, getUnsaved, live, requestDisconnect, run,
+  setSimulatedLoad, startRecording, stopRecording, toggleOutput, turnOff, usbSupport, useApp,
 } from './store';
 
 const TRIPS: Record<string, string> = {
@@ -24,16 +28,20 @@ const PROTECTION_FIELDS: { name: keyof Protections; label: string; unit: string;
   { name: 'otp', label: 'Over-temperature', unit: '°C', step: 1 },
   { name: 'lvp', label: 'Low input voltage', unit: 'V', step: 0.1 },
 ];
-type Tab = 'control' | 'automate' | 'battery' | 'settings' | 'history';
+type Tab = 'control' | 'automate' | 'battery' | 'settings' | 'history' | 'info';
+const TAB_NAMES: Record<Tab, string> = { control: 'Control', automate: 'Automate', battery: 'Battery', settings: 'Settings', history: 'Recordings', info: 'Safety' };
 
 /** Programs and charging need a host that stays awake, so a phone remote does not offer them. */
-const TABS: Tab[] = isRemote ? ['control', 'settings', 'history'] : ['control', 'automate', 'battery', 'settings', 'history'];
+const TABS: Tab[] = isRemote ? ['control', 'settings', 'history', 'info'] : ['control', 'automate', 'battery', 'settings', 'history', 'info'];
 
 export function App() {
   const app = useApp();
   const [tab, setTab] = useState<Tab>('control');
   const { status, snapshot, info, lostReason } = app.device;
   const connected = status === 'connected' && snapshot !== null;
+  const [bench, setBench] = useState(false);
+  const [noteRead, setNoteRead] = useState(isBatteryNoteRead);
+  const readNote = () => { markBatteryNoteRead(); setNoteRead(true); };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -41,8 +49,12 @@ export function App() {
       if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || app.dialog) return;
       if (target.matches('input, select, textarea')) return;
       if (!connected) return;
-      if (event.key === 'o') void toggleOutput();
+      // Away from the readings, O only switches off.
+      if (event.key === 'o') void (tab === 'control' ? toggleOutput() : turnOff());
+      else if (event.key === 'b') setBench(!bench);
+      else if (event.key === 'Escape' && bench) setBench(false);
       else if (event.key === 'r') app.recordingSince ? void stopRecording() : startRecording();
+      else if (tab !== 'control' || bench) return;
       else if (event.key === 'v' || event.key === 'i') document.getElementById(event.key === 'v' ? 'set-voltage' : 'set-current')?.focus();
       else return;
       event.preventDefault();
@@ -51,6 +63,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  if (bench && connected) return <Bench s={snapshot} onClose={() => setBench(false)} />;
   return (
     <div className="app">
       <header>
@@ -58,7 +71,7 @@ export function App() {
         <nav aria-label="Sections">
           {TABS.map((name) => (
             <button key={name} aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)}>
-              {{ control: 'Control', automate: 'Automate', battery: 'Battery', settings: 'Settings', history: 'Recordings' }[name]}
+              {TAB_NAMES[name]}
             </button>
           ))}
         </nav>
@@ -70,28 +83,56 @@ export function App() {
         )}
       </header>
 
-      {app.error && <div className="banner" role="alert"><p>{app.error}</p><button onClick={dismissError}>Dismiss</button></div>}
-      {app.notice && <div className="banner" role="status"><p>{app.notice}</p><button onClick={dismissNotice}>Dismiss</button></div>}
       {lostReason && status === 'disconnected' && (
         <div className="banner danger" role="alert">
-          <p><strong>Connection lost.</strong> {lostReason}. {snapshot?.output ? 'The output was on and may still be on. Check the supply.' : 'The output was off.'}</p>
+          <p><strong>Connection lost.</strong> {lostReason}. {snapshot && !snapshot.output ? 'The output was off.' : 'The output may still be on. Check the supply.'} If a battery is connected, disconnect it before you unplug the supply.</p>
         </div>
       )}
+      {connected && !noteRead && !app.simulated && (
+        <div className="banner" role="status">
+          <p><strong>Connecting a battery?</strong> It can feed power back and damage the supply and its charger.</p>
+          <button className="primary" onClick={() => { readNote(); setTab('info'); }}>Read this first</button>
+          <button onClick={readNote}>Dismiss</button>
+        </div>
+      )}
+      {connected && <Strip s={snapshot} compactOnly={tab === 'control'} />}
+      <p className="sr-only" role="status">{connected ? spoken(snapshot) : ''}</p>
+      {connected && snapshot.protection !== 'none' && <p className="sr-only" role="alert">{tripText(snapshot)}</p>}
+
+      <div className="toasts">
+        {app.sharing?.asking.map(({ id, address }) => (
+          <div className="banner" role="alert" key={id}>
+            <p><strong>A phone wants to control the supply.</strong> Its address is {address}. Only allow it if it is yours.</p>
+            <button onClick={() => void answerPhone(id, false)}>Refuse</button>
+            <button className="primary" onClick={() => void answerPhone(id, true)}>Allow</button>
+          </div>
+        ))}
+        {app.error && (
+          <div className="banner error" role="alert">
+            <p>{app.error}</p>
+            {app.unsaved > 0 && <button onClick={() => { dismissError(); void stopRecording(); }}>Try again</button>}
+            {app.unsaved > 0 && <button onClick={() => { for (const { name, recording } of getUnsaved()) exportRecording(name, recording, 'csv'); }}>Export CSV</button>}
+            <button onClick={dismissError}>Dismiss</button>
+          </div>
+        )}
+        {app.notice && <div className="banner" role="status"><p>{app.notice}</p><button onClick={dismissNotice}>Dismiss</button></div>}
+      </div>
 
       <main>
         {tab === 'history' ? <HistoryPanel />
           : tab === 'automate' ? <AutomatePanel />
-          : tab === 'battery' ? <BatteryPanel />
+          : tab === 'battery' ? <BatteryPanel onInfo={() => setTab('info')} />
+          : tab === 'info' ? <InfoPanel />
+          : tab === 'settings' ? <Settings s={connected ? snapshot : null} />
           : !connected ? isRemote ? <Pair connecting={status === 'connecting'} /> : <Welcome connecting={status === 'connecting'} />
-          : tab === 'settings' ? <Settings s={snapshot} />
-          : <Control s={snapshot} />}
+          : <Control s={snapshot} onBench={() => setBench(true)} />}
       </main>
 
       {app.dialog?.kind === 'trip' && (
         <Dialog title={`${TRIPS[app.dialog.protection]} protection tripped`} onClose={closeDialog}>
           <p>The supply clears a trip and turns its output on with the same command. Fix the cause first: your load will be powered again.</p>
           <div className="actions">
-            <button autoFocus onClick={closeDialog}>Keep output off</button>
+            <button data-autofocus onClick={closeDialog}>Keep output off</button>
             <button className="danger" onClick={() => { closeDialog(); void run((d) => d.setOutput(true, { clearTrip: true })); }}>Clear and turn on</button>
           </div>
         </Dialog>
@@ -102,7 +143,7 @@ export function App() {
           <div className="actions">
             <button onClick={closeDialog}>Cancel</button>
             <button onClick={() => void disconnect(false)}>Leave it on</button>
-            <button className="primary" autoFocus onClick={() => void disconnect(true)}>Turn off and disconnect</button>
+            <button className="primary" data-autofocus onClick={() => void disconnect(true)}>Turn off and disconnect</button>
           </div>
         </Dialog>
       )}
@@ -110,14 +151,66 @@ export function App() {
   );
 }
 
+const tripText = (s: Snapshot) => {
+  const limit = { OVP: `${s.protections.ovp.toFixed(1)} V`, OCP: `${s.protections.ocp.toFixed(2)} A`, OPP: `${s.protections.opp.toFixed(0)} W`, OTP: `${s.protections.otp.toFixed(0)} °C`, LVP: `${s.protections.lvp.toFixed(1)} V` }[s.protection as string];
+  return `${TRIPS[s.protection]} protection tripped${limit ? ` (limit ${limit})` : ''}. The output is off.`;
+};
+const modeName = (s: Snapshot) => (s.mode === 'CC' ? 'Constant current' : 'Constant voltage');
+/** Only what changes rarely: readings change twice a second and would never stop talking. */
+const spoken = (s: Snapshot) => (s.output ? `Output on. ${modeName(s)}` : 'Output off');
+
+/** Keeps the output state and an off switch in reach on every screen. */
+function Strip({ s, compactOnly }: { s: Snapshot; compactOnly: boolean }) {
+  const tripped = s.protection !== 'none';
+  return (
+    <div className={`strip ${tripped ? 'tripped' : s.output ? 'on' : ''} ${compactOnly ? 'compact-only' : ''}`}>
+      <strong>{tripped ? `${s.protection} tripped` : s.output ? `On · ${s.mode}` : 'Output off'}</strong>
+      <span className="strip-values">{s.voltage.toFixed(3)} V&ensp;{s.current.toFixed(3)} A&ensp;{s.power.toFixed(2)} W</span>
+      {s.output && <button onClick={() => void turnOff()}>Turn off</button>}
+    </div>
+  );
+}
+
+function PowerSwitch({ s }: { s: Snapshot }) {
+  const tripped = s.protection !== 'none';
+  return (
+    <button className={`power-switch ${tripped ? 'tripped' : s.output ? `on ${s.mode}` : ''}`} aria-pressed={s.output} onClick={() => void toggleOutput()}>
+      <strong>{tripped ? `${s.protection} tripped` : s.output ? 'Output on' : 'Output off'}</strong>
+      <span>{tripped ? tripText(s) : s.output ? `${s.mode} · ${modeName(s)}` : 'Press to turn on'}</span>
+    </button>
+  );
+}
+
+/** Readings that can be read from across the room. */
+function Bench({ s, onClose }: { s: Snapshot; onClose: () => void }) {
+  const { error } = useApp();
+  return (
+    <div className="bench">
+      <section className="readouts" aria-label="Readings">
+        <Readout kind="voltage" value={s.voltage} unit="V" digits={3} />
+        <Readout kind="current" value={s.current} unit="A" digits={3} />
+        <Readout kind="power" value={s.power} unit="W" digits={2} />
+      </section>
+      {error && <p className="hint" role="alert">{error}</p>}
+      <div className="bench-actions">
+        <PowerSwitch s={s} />
+        <button onClick={onClose}>Close bench view</button>
+      </div>
+    </div>
+  );
+}
+
 function Pair({ connecting }: { connecting: boolean }) {
   const [code, setCode] = useState(() => (/^#\d{6}$/.test(location.hash) ? location.hash.slice(1) : ''));
+  // The code should not stay in the address bar or the phone's history.
+  useEffect(() => { if (location.hash) history.replaceState(null, '', location.pathname); }, []);
   return (
     <form className="welcome" onSubmit={(e) => { e.preventDefault(); void connectRemote(code); }}>
       <h2>Control your supply from here</h2>
       <p>Enter the 6-digit code shown in WattEver on your computer.</p>
       <input className="pairing" aria-label="Pairing code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
       <button className="primary" disabled={connecting || code.length !== 6}>{connecting ? 'Connecting…' : 'Connect'}</button>
+      {connecting && <p role="status">If the computer asks, press Allow there.</p>}
       <p className="note">Leaving this page does not change the output. Your computer stays in charge of the supply.</p>
     </form>
   );
@@ -136,18 +229,24 @@ function Welcome({ connecting }: { connecting: boolean }) {
       </div>
       {!usbSupport && <p className="note">This browser can’t reach USB devices. Use Chrome, Edge or Firefox on a computer, or try the simulator here.</p>}
       <p className="note">Use the micro-USB data port; the USB-C port only supplies power. The front panel locks while connected; you can change that in Settings.</p>
+      <p className="note">Connecting a battery to the output? Read the Safety page first.</p>
       <p className="note">Unofficial, open-source software. Not affiliated with FNIRSI.</p>
     </div>
   );
 }
 
 function Readout({ kind, value, unit, digits }: { kind: string; value: number; unit: string; digits: number }) {
-  return <div className={`readout ${kind}`}><output>{value.toFixed(digits)}</output><span>{unit}</span></div>;
+  return <div className={`readout ${kind}`} role="group" aria-label={kind}><b>{value.toFixed(digits)}</b><span>{unit}</span></div>;
 }
 
-function Control({ s }: { s: Snapshot }) {
+const clockTime = (ms: number) => {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return seconds < 3600 ? `${Math.floor(seconds / 60)}:${pad(seconds % 60)}` : `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
+};
+
+function Control({ s, onBench }: { s: Snapshot; onBench: () => void }) {
   const app = useApp();
-  const tripped = s.protection !== 'none';
   return (
     <div className="control">
       <section className="readouts" aria-label="Readings">
@@ -157,25 +256,20 @@ function Control({ s }: { s: Snapshot }) {
       </section>
 
       <aside>
-        <button className={`power-switch ${s.output ? 'on' : ''}`} aria-pressed={s.output} onClick={() => void toggleOutput()}>
-          <strong>{s.output ? 'Output on' : 'Output off'}</strong>
-          <span>{tripped ? `${TRIPS[s.protection]} tripped` : s.output ? (s.mode === 'CC' ? 'Constant current' : 'Constant voltage') : 'Press to turn on'}</span>
-        </button>
+        <PowerSwitch s={s} />
         <NumberField inputId="set-voltage" label="Voltage" unit="V" value={s.voltageSet} min={LIMITS.voltage[0]} max={LIMITS.voltage[1]} step={0.1} digits={3} onCommit={(v) => run((d) => d.setVoltage(v))} />
         {s.voltageSet > s.maxVoltage && <p className="hint">Your input only allows about {s.maxVoltage.toFixed(1)} V.</p>}
         <NumberField inputId="set-current" label="Current limit" unit="A" value={s.currentSet} min={LIMITS.current[0]} max={LIMITS.current[1]} step={0.1} digits={3} onCommit={(v) => run((d) => d.setCurrent(v))} />
         <div className="presets" role="group" aria-label="Presets">
           {s.presets.map((p, i) => (
-            <button key={i} onClick={() => void run(async (d) => {
-              // Reduce whichever value is falling first, so the load never sees both high.
-              if (p.voltage < s.voltageSet) { await d.setVoltage(p.voltage); await d.setCurrent(p.current); }
-              else { await d.setCurrent(p.current); await d.setVoltage(p.voltage); }
-            })}>
+            <button key={i} aria-pressed={Math.abs(p.voltage - s.voltageSet) < 0.001 && Math.abs(p.current - s.currentSet) < 0.001}
+              onClick={() => void run((d) => d.setBoth(+p.voltage.toFixed(4), +p.current.toFixed(4)))}>
               <strong>M{i + 1}</strong><span>{p.voltage.toFixed(2)} V</span><span>{p.current.toFixed(2)} A</span>
             </button>
           ))}
         </div>
         <dl>
+          <div><dt>Trips above</dt><dd>{+s.protections.ovp.toFixed(2)} V, {+s.protections.ocp.toFixed(2)} A</dd></div>
           <div><dt>Input</dt><dd>{s.inputVoltage.toFixed(2)} V</dd></div>
           <div><dt>Temperature</dt><dd>{s.temperature.toFixed(1)} °C</dd></div>
           <div><dt>Charge</dt><dd>{(s.ampHours * 1000).toFixed(2)} mAh</dd></div>
@@ -188,11 +282,12 @@ function Control({ s }: { s: Snapshot }) {
         <Graph recording={live} tick={app.tick} isLive />
         <div className="toolbar">
           <button className={app.recordingSince ? 'danger' : 'primary'} onClick={() => (app.recordingSince ? void stopRecording() : startRecording())}>
-            {app.recordingSince ? 'Stop and save' : 'Record'}
+            {app.recordingSince ? `Stop and save ${clockTime(Date.now() - app.recordingSince)}` : 'Record'}
           </button>
           <button onClick={() => exportRecording('wattever-live', live, 'csv')}>Export CSV</button>
           <button onClick={clearGraph}>Clear graph</button>
-          <span className="shortcuts">Keys: O output, V voltage, I current, R record</span>
+          <button onClick={onBench}>Bench view</button>
+          <span className="shortcuts">Keys: O output, V voltage, I current, R record, B bench view</span>
         </div>
       </div>
     </div>
@@ -212,10 +307,62 @@ function SimulatedLoadPicker() {
   );
 }
 
-function Settings({ s }: { s: Snapshot }) {
-  const { panelMode } = useApp().device;
+function Settings({ s }: { s: Snapshot | null }) {
   return (
     <div className="settings">
+      {!isRemote && <SafeLimits />}
+      {s && <SupplySettings s={s} />}
+      <AppSettings />
+      {!s && <p className="note">Connect a supply to change its protections and presets.</p>}
+      {s && isDesktopApp && <SharePanel />}
+    </div>
+  );
+}
+
+function SafeLimits() {
+  const [guard, change] = useState(getGuard);
+  const update = (next: Guard) => { setGuard(next); change(next); applyGuard(); };
+  return (
+    <section>
+      <h2>Safe limits</h2>
+      <p>Set the most your project can take. WattEver then refuses anything higher, including from programs, charging and phones. The supply’s own knob is not limited.</p>
+      <LimitField label="Highest voltage" unit="V" fallback={5} max={LIMITS.voltage[1]} value={guard.voltage} onChange={(voltage) => update({ ...guard, voltage })} />
+      <LimitField label="Highest current" unit="A" fallback={1} max={LIMITS.current[1]} value={guard.current} onChange={(current) => update({ ...guard, current })} />
+    </section>
+  );
+}
+
+function LimitField({ label, unit, value, fallback, max, onChange }: {
+  label: string; unit: string; value: number | null; fallback: number; max: number; onChange: (value: number | null) => void;
+}) {
+  return (
+    <>
+      <label className="check"><input type="checkbox" checked={value !== null} onChange={(e) => onChange(e.target.checked ? fallback : null)} /> Limit {label.replace('Highest ', '')}</label>
+      {value !== null && <NumberField label={label} unit={unit} step={0.1} digits={3} value={value} min={0} max={max} onCommit={async (v) => { onChange(v); return true; }} />}
+    </>
+  );
+}
+
+function AppSettings() {
+  const theme = useTheme();
+  const [sound, change] = useState(soundOn);
+  return (
+    <section>
+      <h2>App</h2>
+      <label className="num"><span>Appearance</span>
+        <select value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
+          <option value="system">Same as system</option><option value="light">Light</option><option value="dark">Dark</option>
+        </select>
+      </label>
+      <label className="check"><input type="checkbox" checked={sound} onChange={(e) => { setSound(e.target.checked); change(e.target.checked); }} /> Sound when something trips, disconnects or finishes</label>
+    </section>
+  );
+}
+
+function SupplySettings({ s }: { s: Snapshot }) {
+  const { panelMode } = useApp().device;
+  return (
+    <>
       <section>
         <h2>Protections</h2>
         {PROTECTION_FIELDS.map((f) => (
@@ -241,7 +388,6 @@ function Settings({ s }: { s: Snapshot }) {
           <label className="check"><input type="checkbox" checked={panelMode} onChange={(e) => { const on = e.target.checked; void run((d) => d.setPanelMode(on)); }} /> Keep the front panel usable (a reading every 2 s)</label>
         )}
       </section>
-      {isDesktopApp && <SharePanel />}
-    </div>
+    </>
   );
 }

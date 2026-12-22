@@ -3982,6 +3982,8 @@ dependencies = [
  "axum",
  "futures-util",
  "getrandom 0.3.4",
+ "hyper",
+ "hyper-util",
  "serde",
  "serialport",
  "tauri",
@@ -3990,6 +3992,7 @@ dependencies = [
  "tauri-plugin-fs",
  "tauri-plugin-serialplugin",
  "tokio",
+ "tokio-tungstenite",
 ]
 
 [[package]]

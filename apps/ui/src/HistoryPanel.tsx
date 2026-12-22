@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
-import type { Recording, RecordingSummary } from '@wattever/core';
-import { deleteRecording, listRecordings, loadRecording } from './history';
+import { Recording, type RecordingSummary } from '@wattever/core';
+import { deleteRecording, listRecordings, loadRecording, renameRecording, saveRecording } from './history';
 import { Graph } from './Graph';
+import { XyPlot } from './XyPlot';
 import { showError, useApp } from './store';
 
 export function download(name: string, content: string, type: string): void {
@@ -24,6 +25,23 @@ export function exportRecording(name: string, recording: Recording, format: 'csv
   else download(`${name}.json`, JSON.stringify({ name, ...recording.toJSON() }), 'application/json');
 }
 
+/** Lets the user pick one text file. Resolves to null when they cancel. */
+export function pickText(accept: string): Promise<string | null> {
+  return new Promise((resolve, reject) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.oncancel = () => resolve(null);
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) resolve(null);
+      else if (file.size > 100 * 1024 * 1024) reject(new Error('That file is too large'));
+      else file.text().then(resolve, reject);
+    };
+    input.click();
+  });
+}
+
 const duration = (ms: number) => {
   const s = Math.round(ms / 1000);
   return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')).join(':');
@@ -34,6 +52,18 @@ export function HistoryPanel() {
   const [items, setItems] = useState<RecordingSummary[] | null>(null);
   const [opened, setOpened] = useState<{ item: RecordingSummary; recording: Recording } | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [xy, setXy] = useState(false);
+  const importFile = async () => {
+    try {
+      const text = await pickText('.json,application/json');
+      if (text === null) return;
+      const { name, recording } = Recording.parse(text);
+      await saveRecording(name, recording);
+      await reload();
+    } catch (error) {
+      showError(error);
+    }
+  };
   const reload = () => listRecordings().then(setItems, showError);
   useEffect(() => { void reload(); }, [historyVersion]);
 
@@ -43,17 +73,29 @@ export function HistoryPanel() {
       <div className="history">
         <div className="toolbar">
           <button onClick={() => setOpened(null)}>Back to recordings</button>
+          <button aria-pressed={xy} onClick={() => setXy(!xy)}>Current against voltage</button>
           <button onClick={() => exportRecording(item.name, recording, 'csv')}>Export CSV</button>
           <button onClick={() => exportRecording(item.name, recording, 'json')}>Export JSON</button>
         </div>
-        <h2>{item.name}</h2>
-        <Graph recording={recording} tick={0} isLive={false} />
+        <input className="title" aria-label="Recording name" defaultValue={item.name} maxLength={100} onBlur={(e) => {
+          const name = e.target.value.trim();
+          if (!name) e.target.value = item.name;
+          else if (name !== item.name) renameRecording(item.id, name).then(() => { setOpened({ recording, item: { ...item, name } }); return reload(); }).catch(showError);
+        }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        {xy ? <XyPlot recording={recording} /> : <Graph recording={recording} tick={0} isLive={false} />}
       </div>
     );
   }
   if (!items) return <p className="empty">Loading recordings…</p>;
-  if (!items.length) return <p className="empty">No recordings yet. Press Record on the Control tab to capture one.</p>;
+  if (!items.length) return (
+    <div className="empty">
+      <p>No recordings yet. Press Record on the Control tab to capture one.</p>
+      <button onClick={() => void importFile()}>Import a recording</button>
+    </div>
+  );
   return (
+    <>
+    <div className="toolbar"><button onClick={() => void importFile()}>Import a recording</button></div>
     <ul className="history">
       {items.map((item) => (
         <li key={item.id}>
@@ -68,5 +110,6 @@ export function HistoryPanel() {
         </li>
       ))}
     </ul>
+    </>
   );
 }

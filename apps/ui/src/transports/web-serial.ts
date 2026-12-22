@@ -11,6 +11,15 @@ export class WebSerialTransport implements Transport {
 
   constructor(private readonly port: SerialPort) {}
 
+  /** A supply this site was already allowed to use, so reconnecting skips the browser's prompt. */
+  static async known(): Promise<WebSerialTransport | null> {
+    const ports = (await navigator.serial.getPorts()).filter((port) => {
+      const { usbVendorId, usbProductId } = port.getInfo();
+      return usbVendorId === USB_FILTER.vendorId && usbProductId === USB_FILTER.productId && (port as { connected?: boolean }).connected !== false;
+    });
+    return ports.length === 1 ? new WebSerialTransport(ports[0]!) : null;
+  }
+
   static async choose(): Promise<WebSerialTransport> {
     const { vendorId, productId } = USB_FILTER;
     return new WebSerialTransport(
@@ -40,6 +49,14 @@ export class WebSerialTransport implements Transport {
     await this.port.close().catch(() => undefined);
   }
 
+  /** Some read errors leave the port open, which would block reconnecting. */
+  private lost(handlers: TransportHandlers, reason: string): void {
+    this.writer?.releaseLock();
+    this.reader = this.writer = null;
+    void this.port.close().catch(() => undefined);
+    handlers.onLost(reason);
+  }
+
   private async pump(reader: ReadableStreamDefaultReader<Uint8Array>, handlers: TransportHandlers) {
     try {
       for (;;) {
@@ -47,11 +64,11 @@ export class WebSerialTransport implements Transport {
         if (done) break;
         handlers.onData(value);
       }
-      if (!this.closing) handlers.onLost('The USB connection closed');
-    } catch {
-      if (!this.closing) handlers.onLost('The supply was unplugged');
-    } finally {
       reader.releaseLock();
+      if (!this.closing) this.lost(handlers, 'The USB connection closed');
+    } catch {
+      reader.releaseLock();
+      if (!this.closing) this.lost(handlers, 'The supply was unplugged');
     }
   }
 }
