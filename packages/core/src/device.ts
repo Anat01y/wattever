@@ -1,0 +1,322 @@
+import {
+  FrameParser, PRESET_COUNT, Reg, decodeSnapshot, float32, readFloat, readFrame, readText,
+  sessionFrame, toProtection, writeFrame,
+  type Frame, type Preset, type Protections, type Snapshot,
+} from './protocol';
+import type { Transport } from './transport';
+
+export const LIMITS = {
+  voltage: [0, 30],
+  current: [0, 5.1],
+  ovp: [0, 30],
+  ocp: [0, 5.1],
+  opp: [0, 150],
+  otp: [0, 99],
+  lvp: [0, 30],
+  brightness: [0, 10],
+  volume: [0, 10],
+} as const satisfies Record<string, readonly [number, number]>;
+export type LimitName = keyof typeof LIMITS;
+
+export interface DeviceInfo {
+  model: string;
+  hardware: string;
+  firmware: string;
+}
+
+export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected';
+
+export interface DeviceState {
+  status: ConnectionStatus;
+  info: DeviceInfo | null;
+  snapshot: Snapshot | null;
+  /** Set when the link dropped unexpectedly. The output may still be on. */
+  lostReason: string | null;
+}
+
+export interface Sample {
+  time: number;
+  voltage: number;
+  current: number;
+  power: number;
+}
+
+export interface DeviceOptions {
+  /** Minimum gap between frames. The supply drops frames that arrive too close together. */
+  gapMs?: number;
+  replyTimeoutMs?: number;
+  pollMs?: number;
+}
+
+export class TripLatchedError extends Error {
+  constructor(readonly protection: string) {
+    super(`${protection} protection has tripped. Turning the output on also clears the trip.`);
+    this.name = 'TripLatchedError';
+  }
+}
+
+export function checkLimit(name: LimitName, value: number): number {
+  const [min, max] = LIMITS[name];
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw new RangeError(`${name} must be between ${min} and ${max}, got ${value}`);
+  }
+  return value;
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const near = (a: number, b: number) => Math.abs(a - b) < 0.002;
+
+export class Dps150 {
+  state: DeviceState = { status: 'disconnected', info: null, snapshot: null, lostReason: null };
+
+  private readonly parser = new FrameParser();
+  private readonly waiters = new Map<number, (frame: Frame) => void>();
+  private readonly stateListeners = new Set<(state: DeviceState) => void>();
+  private readonly sampleListeners = new Set<(sample: Sample) => void>();
+  private queue: Promise<unknown> = Promise.resolve();
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly gapMs: number;
+  private readonly replyTimeoutMs: number;
+  private readonly pollMs: number;
+
+  constructor(readonly transport: Transport, options: DeviceOptions = {}) {
+    this.gapMs = options.gapMs ?? 50;
+    this.replyTimeoutMs = options.replyTimeoutMs ?? 700;
+    this.pollMs = options.pollMs ?? 1000;
+  }
+
+  onState(listener: (state: DeviceState) => void): () => void {
+    this.stateListeners.add(listener);
+    return () => this.stateListeners.delete(listener);
+  }
+
+  onSample(listener: (sample: Sample) => void): () => void {
+    this.sampleListeners.add(listener);
+    return () => this.sampleListeners.delete(listener);
+  }
+
+  /** Opens a session and reads everything. Never changes a setting or the output. */
+  async connect(): Promise<void> {
+    if (this.state.status !== 'disconnected') throw new Error('Already connected');
+    this.parser.reset();
+    this.update({ status: 'connecting', info: null, snapshot: null, lostReason: null });
+    try {
+      await this.transport.open({
+        onData: (bytes) => this.receive(bytes),
+        onLost: (reason) => this.lost(reason),
+      });
+      await this.enqueue(() => this.send(sessionFrame(true)));
+      const model = readText((await this.read(Reg.Model)).data);
+      if (!model.startsWith('DPS-150')) {
+        throw new Error(`Unsupported device: ${model || 'unknown model'}`);
+      }
+      const hardware = readText((await this.read(Reg.Hardware)).data);
+      const firmware = readText((await this.read(Reg.Firmware)).data);
+      this.update({ info: { model, hardware, firmware } });
+      await this.refresh();
+      this.assertStillConnecting();
+      this.update({ status: 'connected' });
+      this.schedulePoll();
+    } catch (error) {
+      await this.release();
+      throw error;
+    }
+  }
+
+  /** Closes the session, which unlocks the front panel. Leaves the output alone unless asked. */
+  async disconnect(options: { outputOff?: boolean } = {}): Promise<void> {
+    if (this.state.status !== 'connected') return;
+    if (options.outputOff) await this.setOutput(false);
+    await this.release();
+  }
+
+  async refresh(): Promise<Snapshot> {
+    const snapshot = decodeSnapshot((await this.read(Reg.All)).data);
+    this.update({ snapshot });
+    return snapshot;
+  }
+
+  async setVoltage(volts: number): Promise<void> {
+    checkLimit('voltage', volts);
+    await this.writeVerified(Reg.VoltageSet, float32(volts), (s) => near(s.voltageSet, volts));
+  }
+
+  async setCurrent(amps: number): Promise<void> {
+    checkLimit('current', amps);
+    await this.writeVerified(Reg.CurrentSet, float32(amps), (s) => near(s.currentSet, amps));
+  }
+
+  async setPreset(index: number, preset: Preset): Promise<void> {
+    if (!Number.isInteger(index) || index < 0 || index >= PRESET_COUNT) {
+      throw new RangeError(`Preset must be 0 to ${PRESET_COUNT - 1}`);
+    }
+    checkLimit('voltage', preset.voltage);
+    checkLimit('current', preset.current);
+    const reg = Reg.Preset1Voltage + index * 2;
+    await this.writeVerified(reg, float32(preset.voltage), (s) => near(s.presets[index]!.voltage, preset.voltage));
+    await this.writeVerified(reg + 1, float32(preset.current), (s) => near(s.presets[index]!.current, preset.current));
+  }
+
+  async setProtection(name: keyof Protections, value: number): Promise<void> {
+    checkLimit(name, value);
+    const reg = { ovp: Reg.Ovp, ocp: Reg.Ocp, opp: Reg.Opp, otp: Reg.Otp, lvp: Reg.Lvp }[name];
+    await this.writeVerified(reg, float32(value), (s) => near(s.protections[name], value));
+  }
+
+  async setBrightness(level: number): Promise<void> {
+    checkLimit('brightness', level);
+    await this.writeVerified(Reg.Brightness, Uint8Array.of(level), (s) => s.brightness === level);
+  }
+
+  async setVolume(level: number): Promise<void> {
+    checkLimit('volume', level);
+    await this.writeVerified(Reg.Volume, Uint8Array.of(level), (s) => s.volume === level);
+  }
+
+  async setMetering(on: boolean): Promise<void> {
+    await this.writeVerified(Reg.Metering, Uint8Array.of(on ? 1 : 0), (s) => s.metering === on);
+  }
+
+  /**
+   * Switching on is sent once and never retried: the output may have tripped straight
+   * away, and a repeat would clear that trip and re-energise the load.
+   */
+  async setOutput(on: boolean, options: { clearTrip?: boolean } = {}): Promise<void> {
+    if (!on) {
+      await this.writeVerified(Reg.Output, Uint8Array.of(0), (s) => !s.output, 3);
+      return;
+    }
+    const before = await this.refresh();
+    if (before.protection !== 'none' && !options.clearTrip) throw new TripLatchedError(before.protection);
+    await this.enqueue(() => this.send(writeFrame(Reg.Output, Uint8Array.of(1))));
+    const after = await this.refresh();
+    if (after.protection !== 'none') throw new Error(`Output tripped immediately: ${after.protection}`);
+    if (!after.output) throw new Error('The supply did not turn its output on');
+  }
+
+  private async writeVerified(
+    reg: number, data: Uint8Array, applied: (s: Snapshot) => boolean, attempts = 2,
+  ): Promise<void> {
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      await this.enqueue(() => this.send(writeFrame(reg, data)));
+      if (applied(await this.refresh())) return;
+    }
+    throw new Error(`The supply did not accept the change to register 0x${reg.toString(16)}`);
+  }
+
+  private read(reg: number, attempts = 3): Promise<Frame> {
+    return this.enqueue(async () => {
+      for (let attempt = 0; attempt < attempts; attempt++) {
+        const reply = this.waitFor(reg);
+        await this.send(readFrame(reg));
+        const frame = await reply;
+        if (frame) return frame;
+      }
+      throw new Error('The supply is not responding');
+    });
+  }
+
+  private waitFor(reg: number): Promise<Frame | null> {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.waiters.delete(reg);
+        resolve(null);
+      }, this.replyTimeoutMs + this.gapMs);
+      this.waiters.set(reg, (frame) => {
+        clearTimeout(timer);
+        this.waiters.delete(reg);
+        resolve(frame);
+      });
+    });
+  }
+
+  private enqueue<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(() => {
+      if (this.state.status === 'disconnected') throw new Error('Not connected');
+      return job();
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async send(bytes: Uint8Array): Promise<void> {
+    if (this.state.status === 'disconnected') throw new Error('Not connected');
+    await this.transport.write(bytes);
+    await sleep(this.gapMs);
+  }
+
+  private receive(bytes: Uint8Array): void {
+    for (const frame of this.parser.push(bytes)) {
+      this.applyTelemetry(frame);
+      this.waiters.get(frame.reg)?.(frame);
+    }
+  }
+
+  private applyTelemetry({ reg, data }: Frame): void {
+    const current = this.state.snapshot;
+    if (!current) return;
+    const patch = (change: Partial<Snapshot>) => this.update({ snapshot: { ...current, ...change } });
+    if (reg === Reg.Measured && data.length >= 12) {
+      const [voltage, amps, power] = [readFloat(data, 0), readFloat(data, 4), readFloat(data, 8)];
+      patch({ voltage, current: amps, power });
+      const sample = { time: Date.now(), voltage, current: amps, power };
+      for (const listener of this.sampleListeners) listener(sample);
+    } else if (data.length === 4) {
+      const value = readFloat(data);
+      if (reg === Reg.InputVoltage) patch({ inputVoltage: value });
+      else if (reg === Reg.Temperature) patch({ temperature: value });
+      else if (reg === Reg.AmpHours) patch({ ampHours: value });
+      else if (reg === Reg.WattHours) patch({ wattHours: value });
+      else if (reg === Reg.MaxVoltage) patch({ maxVoltage: value });
+      else if (reg === Reg.MaxCurrent) patch({ maxCurrent: value });
+    } else if (data.length === 1) {
+      if (reg === Reg.Output) patch({ output: data[0] !== 0 });
+      else if (reg === Reg.Protection) patch({ protection: toProtection(data[0]!) });
+      else if (reg === Reg.Mode) patch({ mode: data[0] === 0 ? 'CC' : 'CV' });
+    }
+  }
+
+  private schedulePoll(): void {
+    this.pollTimer = setTimeout(async () => {
+      try {
+        await this.refresh();
+      } catch (error) {
+        if (this.state.status === 'connected') {
+          this.lost(error instanceof Error ? error.message : String(error));
+          await this.transport.close().catch(() => undefined);
+        }
+        return;
+      }
+      if (this.state.status === 'connected') this.schedulePoll();
+    }, this.pollMs);
+  }
+
+  private assertStillConnecting(): void {
+    if (this.state.status !== 'connecting') throw new Error(this.state.lostReason ?? 'Connection lost');
+  }
+
+  private async release(): Promise<void> {
+    this.stopPolling();
+    if (this.state.status !== 'disconnected') {
+      await this.enqueue(() => this.send(sessionFrame(false))).catch(() => undefined);
+    }
+    this.update({ status: 'disconnected' });
+    await this.transport.close().catch(() => undefined);
+  }
+
+  private lost(reason: string): void {
+    if (this.state.status === 'disconnected') return;
+    this.stopPolling();
+    this.update({ status: 'disconnected', lostReason: reason });
+  }
+
+  private stopPolling(): void {
+    if (this.pollTimer) clearTimeout(this.pollTimer);
+    this.pollTimer = null;
+  }
+
+  private update(change: Partial<DeviceState>): void {
+    this.state = { ...this.state, ...change };
+    for (const listener of this.stateListeners) listener(this.state);
+  }
+}
