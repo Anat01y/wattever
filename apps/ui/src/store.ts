@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import {
-  Dps150, Recording, SimulatedSupply, TripLatchedError,
-  type DeviceState, type SimulatedLoad, type Transport,
+  CHEMISTRIES, Dps150, Recording, SimulatedSupply, TripLatchedError, runCharge, runProgram,
+  type ChargePlan, type ChargeSettings, type DeviceState, type Program, type SimulatedLoad, type Transport,
 } from '@wattever/core';
 import { isTauri } from '@tauri-apps/api/core';
 import { saveRecording } from './history';
@@ -10,6 +10,10 @@ import { WebSerialTransport } from './transports/web-serial';
 import { WebUsbTransport } from './transports/web-usb';
 
 const IDLE: DeviceState = { status: 'disconnected', info: null, snapshot: null, lostReason: null };
+
+export type Job =
+  | { kind: 'program'; step: number; cycle: number; elapsedSeconds: number }
+  | { kind: 'charge'; phase: 'checking' | 'charging' | 'topping up' };
 
 export interface AppState {
   device: DeviceState;
@@ -20,11 +24,13 @@ export interface AppState {
   /** Bumped when saved recordings change. */
   historyVersion: number;
   error: string | null;
+  notice: string | null;
+  job: Job | null;
   dialog: null | { kind: 'trip'; protection: string } | { kind: 'disconnect'; quit?: boolean };
 }
 
 let state: AppState = {
-  device: IDLE, simulated: false, tick: 0, recordingSince: null, historyVersion: 0, error: null, dialog: null,
+  device: IDLE, simulated: false, tick: 0, recordingSince: null, historyVersion: 0, error: null, notice: null, job: null, dialog: null,
 };
 const listeners = new Set<() => void>();
 const set = (change: Partial<AppState>) => {
@@ -52,6 +58,10 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 /** Runs a device action and shows any failure to the user. */
 export async function run(action: (device: Dps150) => Promise<unknown>): Promise<boolean> {
   if (!device) return false;
+  if (state.job) {
+    set({ error: 'Stop the running program or charge before changing settings.' });
+    return false;
+  }
   try {
     await action(device);
     return true;
@@ -119,6 +129,10 @@ export function requestDisconnect(): void {
 export async function disconnect(outputOff: boolean): Promise<void> {
   const quit = state.dialog?.kind === 'disconnect' && state.dialog.quit;
   set({ dialog: null });
+  if (state.job) {
+    cancelJob();
+    await jobDone;
+  }
   const ok = await run((d) => d.disconnect({ outputOff }));
   if (quit && ok) await quitApp();
 }
@@ -142,7 +156,51 @@ if (isTauri()) {
     }));
 }
 
-export const toggleOutput = () => run((d) => d.setOutput(!d.state.snapshot?.output));
+/** Pressing the switch during a job stops the job, which turns the output off. */
+export const toggleOutput = () => {
+  if (state.job) return Promise.resolve(cancelJob());
+  return run((d) => d.setOutput(!d.state.snapshot?.output));
+};
+export const dismissNotice = () => set({ notice: null });
+
+let abort: AbortController | null = null;
+let jobDone: Promise<void> = Promise.resolve();
+export const cancelJob = () => abort?.abort();
+
+function startJob(first: Job, work: (device: Dps150, signal: AbortSignal) => Promise<string>): Promise<void> {
+  const target = device;
+  if (!target || state.job) return Promise.resolve();
+  const controller = new AbortController();
+  abort = controller;
+  set({ job: first, error: null, notice: null });
+  if (!recording) startRecording();
+  jobDone = work(target, controller.signal)
+    .then((notice) => set({ job: null, notice }), (error: unknown) => set({ job: null, error: message(error) }))
+    .then(stopRecording);
+  return jobDone;
+}
+
+export const startProgram = (program: Program) =>
+  startJob({ kind: 'program', step: 0, cycle: 0, elapsedSeconds: 0 }, async (target, signal) => {
+    const outcome = await runProgram(target, program, signal, { onProgress: (p) => set({ job: { kind: 'program', ...p } }) });
+    if (outcome.reason === 'stopped') return `${program.name} stopped: ${outcome.detail}. The output is off.`;
+    return `${program.name} ${outcome.reason}. The output is off.`;
+  });
+
+export const startCharge = (plan: ChargePlan, settings: ChargeSettings) => {
+  if (state.simulated && simulator) {
+    const { cellVolts, minCellVolts } = CHEMISTRIES[settings.chemistry];
+    simulator.load = {
+      kind: 'battery', emptyVolts: settings.cells * (minCellVolts + 0.5 * (cellVolts - minCellVolts)), fullVolts: plan.voltage,
+      ohms: 0.1 * settings.cells, capacityAh: settings.capacityAh, charge: 0.5,
+    };
+  }
+  return startJob({ kind: 'charge', phase: 'checking' }, async (target, signal) => {
+    const outcome = await runCharge(target, plan, signal, { onPhase: (phase) => set({ job: { kind: 'charge', phase } }) });
+    if (outcome.reason === 'limit') return `Charging stopped: ${outcome.detail}. The output is off.`;
+    return outcome.reason === 'full' ? 'The battery is full. The output is off.' : 'Charging stopped. The output is off.';
+  });
+};
 export const dismissError = () => set({ error: null });
 export const closeDialog = () => set({ dialog: null });
 export const showError = (error: unknown) => set({ error: message(error) });

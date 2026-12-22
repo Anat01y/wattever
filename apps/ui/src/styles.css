@@ -100,7 +100,23 @@ dialog { max-width: min(520px, calc(100vw - 32px)); border: 0; border-radius: 12
 dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 dialog p { margin: 10px 0 20px; } dialog .actions { justify-content: flex-end; }
 
+button.big { min-height: 56px; font-size: 18px; width: 100%; }
+select, .num input { width: 100%; height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; }
+.num { display: grid; gap: 4px; flex: 1 1 110px; } .num span { color: var(--muted); font-size: 14px; } .num.wide { flex: 1 1 240px; }
+.stack { display: grid; gap: 14px; align-content: start; } fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 14px; }
+.automate { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; max-width: 1240px; width: 100%; }
+.automate section > .toolbar { align-items: flex-end; } .automate aside { grid-column: 2; grid-row: 1; }
+ol { list-style: none; margin: 16px 0; padding: 0; }
+ol li { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; padding: 14px 12px; border-top: 1px solid var(--line); }
+ol li:last-child { border-bottom: 1px solid var(--line); } ol li > strong { flex: 0 0 90px; align-self: center; }
+ol li[aria-current] { background: var(--panel); box-shadow: inset 0 0 0 2px var(--on); border-radius: 8px; }
+.row-actions, .saved { display: flex; gap: 8px; } .row-actions { margin-left: auto; } .saved button:first-child { flex: 1; text-align: left; }
+.battery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; max-width: 960px; }
+.warning { background: var(--panel); border-radius: 8px; padding: 14px 16px; }
+
 @media (max-width: 860px) {
+  .automate, .battery { grid-template-columns: minmax(0, 1fr); } .automate aside { grid-column: 1; grid-row: auto; }
+  nav { max-width: 100%; overflow-x: auto; scrollbar-width: none; } nav button { flex: none; }
   .control { display: flex; flex-direction: column; }
   aside { grid-template-columns: minmax(0, 1fr); }
   .readouts { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-block: 8px; }

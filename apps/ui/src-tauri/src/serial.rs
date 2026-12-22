@@ -41,7 +41,11 @@ pub fn serial_ports() -> Result<Vec<String>, String> {
 }
 
 #[tauri::command(async)]
-pub fn serial_open(path: String, events: Channel<Event>, serial: State<Serial>) -> Result<(), String> {
+pub fn serial_open(
+    path: String,
+    events: Channel<Event>,
+    serial: State<Serial>,
+) -> Result<(), String> {
     if !serial_ports()?.contains(&path) {
         return Err("That port is not a supported supply".into());
     }
@@ -67,7 +71,11 @@ pub fn serial_open(path: String, events: Channel<Event>, serial: State<Serial>) 
                 Ok(n) => {
                     let _ = events.send(Event::Data(buffer[..n].to_vec()));
                 }
-                Err(e) if matches!(e.kind(), ErrorKind::TimedOut | ErrorKind::Interrupted | ErrorKind::WouldBlock) => {}
+                Err(e)
+                    if matches!(
+                        e.kind(),
+                        ErrorKind::TimedOut | ErrorKind::Interrupted | ErrorKind::WouldBlock
+                    ) => {}
                 Err(_) => {
                     let _ = events.send(Event::Lost("The supply was unplugged".into()));
                     break;

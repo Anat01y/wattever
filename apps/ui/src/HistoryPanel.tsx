@@ -1,10 +1,16 @@
 import { useEffect, useState } from 'react';
+import { invoke, isTauri } from '@tauri-apps/api/core';
 import type { Recording, RecordingSummary } from '@wattever/core';
 import { deleteRecording, listRecordings, loadRecording } from './history';
 import { Graph } from './Graph';
 import { showError, useApp } from './store';
 
 export function download(name: string, content: string, type: string): void {
+  if (isTauri()) {
+    // Mac web views ignore browser downloads, so the shell shows a save dialog.
+    void invoke('save_text', { name, content }).catch(showError);
+    return;
+  }
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement('a');
   link.href = url;

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { LIMITS, type Protections, type Snapshot } from '@wattever/core';
+import { AutomatePanel } from './AutomatePanel';
+import { BatteryPanel } from './BatteryPanel';
 import { Dialog, NumberField } from './controls';
 import { Graph } from './Graph';
 import { HistoryPanel, exportRecording } from './HistoryPanel';
 import {
-  clearGraph, closeDialog, connectSimulator, connectUsb, disconnect, dismissError, live, requestDisconnect, run,
+  clearGraph, closeDialog, connectSimulator, connectUsb, disconnect, dismissError, dismissNotice, live, requestDisconnect, run,
   setSimulatedLoad, startRecording, stopRecording, toggleOutput, usbSupport, useApp,
 } from './store';
 
@@ -19,7 +21,7 @@ const PROTECTION_FIELDS: { name: keyof Protections; label: string; unit: string;
   { name: 'otp', label: 'Over-temperature', unit: '°C', step: 1 },
   { name: 'lvp', label: 'Low input voltage', unit: 'V', step: 0.1 },
 ];
-type Tab = 'control' | 'settings' | 'history';
+type Tab = 'control' | 'automate' | 'battery' | 'settings' | 'history';
 
 export function App() {
   const app = useApp();
@@ -31,7 +33,7 @@ export function App() {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
       if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || app.dialog) return;
-      if (target.matches('input, select, textarea, button')) return;
+      if (target.matches('input, select, textarea')) return;
       if (!connected) return;
       if (event.key === 'o') void toggleOutput();
       else if (event.key === 'r') app.recordingSince ? void stopRecording() : startRecording();
@@ -48,9 +50,9 @@ export function App() {
       <header>
         <h1>WattEver</h1>
         <nav aria-label="Sections">
-          {(['control', 'settings', 'history'] as const).map((name) => (
+          {(['control', 'automate', 'battery', 'settings', 'history'] as const).map((name) => (
             <button key={name} aria-current={tab === name ? 'page' : undefined} onClick={() => setTab(name)}>
-              {{ control: 'Control', settings: 'Settings', history: 'Recordings' }[name]}
+              {{ control: 'Control', automate: 'Automate', battery: 'Battery', settings: 'Settings', history: 'Recordings' }[name]}
             </button>
           ))}
         </nav>
@@ -63,6 +65,7 @@ export function App() {
       </header>
 
       {app.error && <div className="banner" role="alert"><p>{app.error}</p><button onClick={dismissError}>Dismiss</button></div>}
+      {app.notice && <div className="banner" role="status"><p>{app.notice}</p><button onClick={dismissNotice}>Dismiss</button></div>}
       {lostReason && status === 'disconnected' && (
         <div className="banner danger" role="alert">
           <p><strong>Connection lost.</strong> {lostReason}. {snapshot?.output ? 'The output was on and may still be on. Check the supply.' : 'The output was off.'}</p>
@@ -71,6 +74,8 @@ export function App() {
 
       <main>
         {tab === 'history' ? <HistoryPanel />
+          : tab === 'automate' ? <AutomatePanel />
+          : tab === 'battery' ? <BatteryPanel />
           : !connected ? <Welcome connecting={status === 'connecting'} />
           : tab === 'settings' ? <Settings s={snapshot} />
           : <Control s={snapshot} />}
