@@ -15,7 +15,8 @@ const read = (): Theme => {
 };
 let theme = read();
 const apply = () => {
-  document.documentElement.style.colorScheme = theme === 'system' ? 'light dark' : theme;
+  // An attribute, not an inline style: the build rewrites light-dark() and only sees the stylesheet.
+  document.documentElement.dataset.theme = theme;
   for (const listener of listeners) listener();
 };
 query.addEventListener('change', apply);

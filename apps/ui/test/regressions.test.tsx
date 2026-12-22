@@ -120,3 +120,12 @@ it('a crashed interface still offers a working off button', async () => {
   await act2!(async () => { box.querySelector('button')!.click(); await wait(600); });
   expect([sup().output, box.textContent!.includes('The output is off.')]).toEqual([false, true]); await act2!(async () => root.unmount());
 }, 15000);
+
+it('a chosen theme wins over the system theme in the built stylesheet', async () => {
+  // The build turns light-dark() into variables, which only rules in the stylesheet can switch.
+  const { build } = await import('vite');
+  const out = await build({ configFile: false, logLevel: 'silent', build: { write: false, rollupOptions: { input: `${process.cwd()}/apps/ui/src/styles.css` } } }) as any;
+  const css: string = out.output.find((f: any) => f.fileName.endsWith('.css')).source.toString();
+  expect(css).toMatch(/\[data-theme="?dark"?\]\{[^}]*--lightningcss-dark:initial/); expect(css).toMatch(/\[data-theme="?light"?\]\{[^}]*--lightningcss-light:initial/);
+  const { setTheme } = await import('../src/theme'); setTheme('dark'); expect(document.documentElement.dataset.theme).toBe('dark');
+}, 15000);
