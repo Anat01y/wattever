@@ -6,7 +6,9 @@ import { Graph } from './Graph';
 import { XyPlot } from './XyPlot';
 import { showError, useApp } from './store';
 
-export function download(name: string, content: string, type: string): void {
+export function download(title: string, content: string, type: string): void {
+  // Recording names hold a date like 12/22/2026, 10:43. Windows allows neither character in a file name.
+  const name = title.replace(/[^\p{L}\p{N}._-]+/gu, '-');
   if (isTauri()) {
     // Mac web views ignore browser downloads, so the shell shows a save dialog.
     void invoke('save_text', { name, content }).catch(showError);
@@ -15,7 +17,7 @@ export function download(name: string, content: string, type: string): void {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = name.replace(/[^\w.-]+/g, '-');
+  link.download = name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

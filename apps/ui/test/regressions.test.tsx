@@ -2,8 +2,8 @@
 // Bugs found in review, each reproduced before it was fixed.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Cmd, Reg, SimulatedSupply, planCharge } from '@wattever/core';
-const h = vi.hoisted(() => ({ tauri: false, saves: [] as any[], saveDelay: 0, saveFail: false, close: null as any, destroyed: 0, sims: [] as any[] }));
-vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => h.tauri, invoke: async () => undefined, Channel: class {} }));
+const h = vi.hoisted(() => ({ tauri: false, saves: [] as any[], saveDelay: 0, saveFail: false, close: null as any, destroyed: 0, sims: [] as any[], calls: [] as any[] }));
+vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => h.tauri, invoke: async (c: string, a: any) => { h.calls.push([c, a]); }, Channel: class {} }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ onCloseRequested: async (f: any) => { h.close = f; }, destroy: async () => { h.destroyed++; } }) }));
 vi.mock('../src/history', () => ({ saveRecording: async (_n: string, r: any) => { await new Promise((x) => setTimeout(x, h.saveDelay)); if (h.saveFail) throw new Error('quota'); h.saves.push(r); }, listRecordings: async () => [],
   recoverDrafts: async () => 0, Draft: class { save() {} async discard() {} } }));
@@ -99,3 +99,24 @@ it('wake lock is re-acquired when the page returns', async () => {
   await wait(50); expect(n).toBe(2);
 }, 15000);
 void Reg; void planCharge; void beforeEach;
+
+it('the native save dialog gets a file name every system accepts', async () => {
+  h.tauri = true; await start(); h.calls.length = 0;
+  const { download } = await import('../src/HistoryPanel'); download('Запись 12/22/2026, 10:43:41 AM.csv', 'x', 'text/csv');
+  expect(h.calls.find(([c]) => c === 'save_text')[1].name).toBe('Запись-12-22-2026-10-43-41-AM.csv');
+});
+
+it('changing tabs works where scrollTo returns a promise', async () => {
+  const old = window.scrollTo; window.scrollTo = (async () => undefined) as any;
+  try { await start(true); await click('Automate'); await click('Safety'); expect(ui.querySelector('main')!.textContent).toContain('Before you connect a battery'); } finally { window.scrollTo = old; }
+}, 15000);
+
+it('a crashed interface still offers a working off button', async () => {
+  await start(true); await act2!(async () => { await S.toggleOutput(); }); expect(sup().output).toBe(true);
+  const { CrashGuard } = await import('../src/Crash'); const { createRoot } = await import('react-dom/client'); const R = await import('react');
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {}); const box = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(box); const Broken = () => { throw new Error('boom'); };
+  await act2!(async () => root.render(R.createElement(CrashGuard, null, R.createElement(Broken)))); quiet.mockRestore();
+  await act2!(async () => { box.querySelector('button')!.click(); await wait(600); });
+  expect([sup().output, box.textContent!.includes('The output is off.')]).toEqual([false, true]); await act2!(async () => root.unmount());
+}, 15000);

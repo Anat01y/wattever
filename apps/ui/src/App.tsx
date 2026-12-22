@@ -43,6 +43,10 @@ export function App() {
   const [noteRead, setNoteRead] = useState(isBatteryNoteRead);
   const readNote = () => { markBatteryNoteRead(); setNoteRead(true); };
 
+  // Each section starts at its top, not where the last one was scrolled to.
+  // The braces matter: newer browsers return a promise here, which React would call as a cleanup and crash.
+  useEffect(() => { void window.scrollTo(0, 0); }, [tab]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
