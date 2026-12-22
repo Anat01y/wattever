@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc -p packages/core --noEmit & a=$!; tsc -p packages/cli --noEmit & b=$!; wait $a && wait $b"
+    "typecheck": "tsc -p packages/core --noEmit & a=$!; tsc -p packages/cli --noEmit & b=$!; tsc -p apps/ui --noEmit & c=$!; wait $a && wait $b && wait $c"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

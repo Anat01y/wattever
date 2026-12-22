@@ -1,0 +1,94 @@
+import type { Sample } from './device';
+
+export interface Stats { min: number; max: number; mean: number }
+export type Channel = 'voltage' | 'current' | 'power';
+
+export interface RecordingSummary {
+  id: string;
+  name: string;
+  startedAt: number;
+  durationMs: number;
+  samples: number;
+  ampHours: number;
+  wattHours: number;
+}
+
+/** Gaps longer than this (a dropped link, a sleeping laptop) are not integrated. */
+const MAX_GAP_MS = 5000;
+
+/** Time-stamped samples with charge and energy integrated from the readings. */
+export class Recording {
+  readonly time: number[] = [];
+  readonly voltage: number[] = [];
+  readonly current: number[] = [];
+  readonly power: number[] = [];
+  ampHours = 0;
+  wattHours = 0;
+
+  constructor(readonly maxSamples = Infinity) {}
+
+  get length(): number {
+    return this.time.length;
+  }
+
+  add(sample: Sample): void {
+    const last = this.length - 1;
+    if (last >= 0) {
+      const ms = sample.time - this.time[last]!;
+      if (ms < 0) return;
+      if (ms <= MAX_GAP_MS) {
+        const hours = ms / 3_600_000;
+        this.ampHours += ((this.current[last]! + sample.current) / 2) * hours;
+        this.wattHours += ((this.power[last]! + sample.power) / 2) * hours;
+      }
+    }
+    this.time.push(sample.time);
+    this.voltage.push(sample.voltage);
+    this.current.push(sample.current);
+    this.power.push(sample.power);
+    if (this.length > this.maxSamples * 1.1) {
+      const extra = this.length - this.maxSamples;
+      for (const column of [this.time, this.voltage, this.current, this.power]) column.splice(0, extra);
+    }
+  }
+
+  stats(channel: Channel, from = -Infinity, to = Infinity): Stats | null {
+    let min = Infinity, max = -Infinity, sum = 0, count = 0;
+    for (let i = 0; i < this.length; i++) {
+      if (this.time[i]! < from || this.time[i]! > to) continue;
+      const value = this[channel][i]!;
+      if (value < min) min = value;
+      if (value > max) max = value;
+      sum += value;
+      count++;
+    }
+    return count ? { min, max, mean: sum / count } : null;
+  }
+
+  toCsv(): string {
+    const rows = ['time,elapsed_s,voltage_V,current_A,power_W'];
+    for (let i = 0; i < this.length; i++) {
+      rows.push([
+        new Date(this.time[i]!).toISOString(),
+        ((this.time[i]! - this.time[0]!) / 1000).toFixed(3),
+        this.voltage[i]!.toFixed(4), this.current[i]!.toFixed(4), this.power[i]!.toFixed(4),
+      ].join(','));
+    }
+    return rows.join('\n') + '\n';
+  }
+
+  toJSON() {
+    const { time, voltage, current, power, ampHours, wattHours } = this;
+    return { time, voltage, current, power, ampHours, wattHours };
+  }
+
+  static from(data: ReturnType<Recording['toJSON']>): Recording {
+    const recording = new Recording();
+    for (const key of ['time', 'voltage', 'current', 'power'] as const) {
+      for (const value of data[key]) recording[key].push(value);
+    }
+    recording.ampHours = data.ampHours;
+    recording.wattHours = data.wattHours;
+    return recording;
+  }
+}
