@@ -12,7 +12,7 @@ import { isAndroidApp, isDesktopApp } from './platform';
 import { startSharing, type Sharing } from './sharing';
 import { STARTER, loadPrograms } from './programs';
 import { AndroidSerialTransport } from './transports/android-serial';
-import { RemoteTransport, isRemote } from './transports/remote';
+import { RemoteTransport, isRemote, type AgentAction } from './transports/remote';
 import { TauriSerialTransport } from './transports/tauri-serial';
 import { WebSerialTransport } from './transports/web-serial';
 import { WebUsbTransport } from './transports/web-usb';
@@ -35,6 +35,8 @@ export interface AppState {
   notice: string | null;
   job: Job | null;
   sharing: Sharing | null;
+  /** What an AI agent did, newest first. */
+  actions: AgentAction[];
   /** Edits live here and not in the panels, so changing tabs never loses them. */
   program: Program;
   battery: ChargeSettings;
@@ -44,7 +46,7 @@ export interface AppState {
 }
 
 let state: AppState = {
-  device: IDLE, simulated: false, tick: 0, recordingSince: null, historyVersion: 0, error: null, notice: null, job: null, sharing: null, dialog: null,
+  device: IDLE, simulated: false, tick: 0, recordingSince: null, historyVersion: 0, error: null, notice: null, job: null, sharing: null, actions: [], dialog: null,
   program: loadPrograms()[0] ?? STARTER, battery: { chemistry: 'li-ion', cells: 1, capacityAh: 2, chargeAmps: 1 }, unsaved: 0,
 };
 const listeners = new Set<() => void>();
@@ -153,7 +155,8 @@ export async function connectUsb(): Promise<void> {
 }
 
 export async function connectRemote(code: string): Promise<void> {
-  await connect(new RemoteTransport(code.trim()), false);
+  set({ actions: [] });
+  await connect(new RemoteTransport(code.trim(), (action) => set({ actions: [action, ...state.actions].slice(0, 50) })), false);
 }
 
 let endShare: (() => Promise<void>) | null = null;

@@ -1,5 +1,12 @@
-/** Below this a reading is only the noise of an idle output. */
-const NOISE = 0.5e-6;
+/** Below this a reading is only the noise of an idle output: up to 0.15 µA was measured. */
+export const NOISE = 0.5e-6;
+
+/**
+ * Current and power with idle noise removed. Power is current times voltage, so with a battery on
+ * the output its noise is several times larger and has to be judged by the current.
+ */
+export const quiet = (current: number, power: number): { current: number; power: number } =>
+  (Math.abs(current) < NOISE ? { current: 0, power: 0 } : { current, power });
 
 /**
  * A measured current or power split into figure and unit: µ below 1 m, m below 50 m, whole units above.

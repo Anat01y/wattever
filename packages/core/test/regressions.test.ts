@@ -1,6 +1,6 @@
 // Bugs found in review, each reproduced before it was fixed. Several use real timings, so they run side by side.
 import { describe, expect, it } from 'vitest';
-import { Cmd, Dps150, Recording, Reg, SharedSupply, SimulatedSupply, planCharge, runCharge, runProgram, readFloat, float32, sessionFrame, writeFrame, type Clock, type SimulatedLoad, type Transport } from '../src';
+import { Cmd, Dps150, quiet, Recording, Reg, SharedSupply, SimulatedSupply, planCharge, runCharge, runProgram, readFloat, float32, sessionFrame, writeFrame, type Clock, type SimulatedLoad, type Transport } from '../src';
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function rig(load: SimulatedLoad, writeMs = 0) {
   const supply = new SimulatedSupply(load, 1e9);
@@ -132,4 +132,14 @@ it('queued frames from a phone stop when sharing ends', async () => {
   expect([supply.output, desk.state.snapshot!.voltageSet]).not.toContain(30); expect(supply.output).toBe(false);
   await desk.disconnect();
 });
+});
+
+it('treats idle noise as zero, also in the power of a connected battery', async () => {
+  expect(quiet(0.146e-6, 0.56e-6)).toEqual({ current: 0, power: 0 });
+  expect(quiet(8.3e-6, 25e-6)).toEqual({ current: 8.3e-6, power: 25e-6 });
+  const supply = new SimulatedSupply({ kind: 'open' }, 50); const device = new Dps150(supply, { gapMs: 0 }); await device.connect();
+  const seen: number[][] = []; device.onSample((s) => seen.push([s.current, s.power]));
+  Object.defineProperty(supply, 'measured', { get: () => ({ voltage: 3.843, current: 0.146e-6, power: 0.56e-6 }), set() {} });
+  await new Promise((r) => setTimeout(r, 200)); const s = await device.refresh(); await device.disconnect();
+  expect(seen.length).toBeGreaterThan(1); expect([...seen.flat(), s.current, s.power].every((v) => v === 0)).toBe(true); expect(s.voltage).toBeCloseTo(3.843);
 });

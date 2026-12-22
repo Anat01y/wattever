@@ -346,5 +346,6 @@
  "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "De voeding stuurt alleen snelle meetwaarden zolang het paneel vergrendeld is: ongeveer twee keer per seconde in plaats van elke 2 seconden.",
  "This is above 1C, the usual limit.": "Dit is meer dan 1C, de gebruikelijke limiet.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Laden met {rate} kan de accu oververhitten, beschadigen of brand veroorzaken. Ga alleen door als het datablad een laadstroom van {current} toestaat. Houd de temperatuur zelf in de gaten: deze app kan die niet zien.",
- "The datasheet allows this current, and I accept the risk": "Het datablad staat deze stroom toe en ik accepteer het risico"
+ "The datasheet allows this current, and I accept the risk": "Het datablad staat deze stroom toe en ik accepteer het risico",
+ "Agent activity": "Activiteit van de AI-agent"
 }

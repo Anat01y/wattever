@@ -346,5 +346,6 @@
  "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Virtalähde lähettää nopeita lukemia vain, kun paneeli on lukittu: noin kahdesti sekunnissa eikä 2 sekunnin välein.",
  "This is above 1C, the usual limit.": "Tämä ylittää tavanomaisen rajan 1C.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Lataaminen nopeudella {rate} voi ylikuumentaa akun, vaurioittaa sitä tai sytyttää tulipalon. Jatka vain, jos akun datalehti sallii latausvirran {current}. Valvo lämpötilaa itse: sovellus ei näe sitä.",
- "The datasheet allows this current, and I accept the risk": "Datalehti sallii tämän virran, ja hyväksyn riskin"
+ "The datasheet allows this current, and I accept the risk": "Datalehti sallii tämän virran, ja hyväksyn riskin",
+ "Agent activity": "Tekoälyagentin toiminta"
 }

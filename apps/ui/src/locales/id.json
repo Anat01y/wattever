@@ -346,5 +346,6 @@
  "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Catu daya hanya mengirim pembacaan cepat selama panel terkunci: sekitar dua kali per detik, bukan setiap 2 detik.",
  "This is above 1C, the usual limit.": "Ini di atas 1C, batas yang lazim.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Mengisi pada {rate} dapat membuat baterai terlalu panas, merusaknya, atau menimbulkan kebakaran. Lanjutkan hanya jika lembar datanya mengizinkan arus pengisian {current}. Pantau sendiri suhunya: aplikasi ini tidak dapat melihatnya.",
- "The datasheet allows this current, and I accept the risk": "Lembar data mengizinkan arus ini, dan saya menerima risikonya"
+ "The datasheet allows this current, and I accept the risk": "Lembar data mengizinkan arus ini, dan saya menerima risikonya",
+ "Agent activity": "Aktivitas agen AI"
 }

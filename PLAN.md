@@ -29,7 +29,7 @@ Unofficial control app for the FNIRSI DPS-150 and DPS-150P. MIT licence. Not aff
 
 ## Architecture
 - `packages/core`: protocol, device session, simulator, automation, battery logic. No UI or platform code.
-- `packages/cli`: command-line tool.
+- `packages/cli`: command-line tool and MCP server. One process holds the USB port and serves agents, the command line and the monitor page.
 - `apps/ui`: React interface and browser transports.
 - `apps/ui/src-tauri`: native shell, serial access, Wi-Fi remote.
 

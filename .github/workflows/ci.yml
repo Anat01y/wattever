@@ -12,8 +12,9 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
       - run: npm run build --workspace apps/ui
+      - run: npm test
+      - run: npm run build --workspace packages/cli
   desktop:
     strategy:
       fail-fast: false

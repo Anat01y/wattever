@@ -95,7 +95,9 @@ export class SimulatedSupply implements Transport {
 
   private solve(): void {
     if (!this.output) {
-      this.measured = { voltage: 0, current: 0, power: 0 };
+      // The real supply measures its terminals, so a battery shows even with the output off.
+      const voltage = this.load.kind === 'battery' ? this.load.emptyVolts + (this.load.fullVolts - this.load.emptyVolts) * this.load.charge : 0;
+      this.measured = { voltage, current: 0, power: 0 };
       return;
     }
     const limitV = Math.min(this.floatOf(Reg.VoltageSet), this.inputVoltage - 0.2);

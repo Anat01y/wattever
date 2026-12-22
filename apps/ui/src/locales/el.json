@@ -346,5 +346,6 @@
  "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Το τροφοδοτικό στέλνει γρήγορες μετρήσεις μόνο όσο η πρόσοψη είναι κλειδωμένη: περίπου δύο φορές το δευτερόλεπτο αντί για κάθε 2 δευτερόλεπτα.",
  "This is above 1C, the usual limit.": "Αυτό είναι πάνω από 1C, το συνηθισμένο όριο.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Η φόρτιση με {rate} μπορεί να υπερθερμάνει την μπαταρία, να της προκαλέσει ζημιά ή να βάλει φωτιά. Συνεχίστε μόνο αν το φύλλο δεδομένων της επιτρέπει ρεύμα φόρτισης {current}. Παρακολουθείτε εσείς τη θερμοκρασία της: η εφαρμογή δεν τη βλέπει.",
- "The datasheet allows this current, and I accept the risk": "Το φύλλο δεδομένων επιτρέπει αυτό το ρεύμα και αποδέχομαι τον κίνδυνο"
+ "The datasheet allows this current, and I accept the risk": "Το φύλλο δεδομένων επιτρέπει αυτό το ρεύμα και αποδέχομαι τον κίνδυνο",
+ "Agent activity": "Δραστηριότητα πράκτορα AI"
 }

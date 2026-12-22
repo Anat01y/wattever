@@ -346,5 +346,6 @@
  "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Zdroj posílá rychlé hodnoty, jen když je panel uzamčený: asi dvakrát za sekundu místo každé 2 sekundy.",
  "This is above 1C, the usual limit.": "To je nad 1C, obvyklým limitem.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Nabíjení proudem {rate} může baterii přehřát, poškodit nebo způsobit požár. Pokračujte, jen pokud její technický list povoluje nabíjecí proud {current}. Teplotu hlídejte sami: tato aplikace ji nevidí.",
- "The datasheet allows this current, and I accept the risk": "Technický list tento proud povoluje a riziko přijímám"
+ "The datasheet allows this current, and I accept the risk": "Technický list tento proud povoluje a riziko přijímám",
+ "Agent activity": "Činnost AI agenta"
 }

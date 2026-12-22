@@ -346,5 +346,6 @@
  "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Strømforsyningen sender bare raske målinger mens panelet er låst: omtrent to ganger i sekundet i stedet for hvert 2. sekund.",
  "This is above 1C, the usual limit.": "Dette er over 1C, den vanlige grensen.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Lading med {rate} kan overopphete batteriet, skade det eller starte en brann. Fortsett bare hvis databladet tillater en ladestrøm på {current}. Følg med på temperaturen selv: appen kan ikke se den.",
- "The datasheet allows this current, and I accept the risk": "Databladet tillater denne strømmen, og jeg godtar risikoen"
+ "The datasheet allows this current, and I accept the risk": "Databladet tillater denne strømmen, og jeg godtar risikoen",
+ "Agent activity": "KI-agentens aktivitet"
 }

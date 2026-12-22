@@ -346,5 +346,6 @@
  "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "La fuente solo envía lecturas rápidas mientras el panel está bloqueado: unas dos veces por segundo en lugar de cada 2 segundos.",
  "This is above 1C, the usual limit.": "Esto supera 1C, el límite habitual.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Cargar a {rate} puede sobrecalentar la batería, dañarla o provocar un incendio. Continúe solo si su hoja de datos permite una corriente de carga de {current}. Vigile usted la temperatura: esta aplicación no puede verla.",
- "The datasheet allows this current, and I accept the risk": "La hoja de datos permite esta corriente y acepto el riesgo"
+ "The datasheet allows this current, and I accept the risk": "La hoja de datos permite esta corriente y acepto el riesgo",
+ "Agent activity": "Actividad del agente de IA"
 }

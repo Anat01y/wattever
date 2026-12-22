@@ -8,11 +8,11 @@ import { InfoPanel } from './InfoPanel';
 import { getGuard, isBatteryNoteRead, keepPanel, markBatteryNoteRead, setGuard, setSound, soundOn } from './preferences';
 import { LANGUAGES, N, languageChoice, rich, setLanguage, t, translateMessage, useLanguage } from './i18n';
 import { answerPhone } from './sharing';
-import { amps, charge, elapsed, energy, reading, watts } from './format';
+import { amps, charge, clock, elapsed, energy, reading, watts } from './format';
 import { setTheme, useTheme, type Theme } from './theme';
 import { SharePanel } from './SharePanel';
 import { isDesktopApp } from './platform';
-import { isRemote } from './transports/remote';
+import { isAgentView, isRemote } from './transports/remote';
 import { HistoryPanel, exportRecording } from './HistoryPanel';
 import {
   applyGuard, clearGraph, closeDialog, connectRemote, connectSimulator, connectUsb, disconnect, dismissError, dismissLost, dismissNotice, getUnsaved, live, requestDisconnect, run,
@@ -222,7 +222,11 @@ function Bench({ s, onClose }: { s: Snapshot; onClose: () => void }) {
 function Pair({ connecting }: { connecting: boolean }) {
   const [code, setCode] = useState(() => (/^#\d{6}$/.test(location.hash) ? location.hash.slice(1) : ''));
   // The code should not stay in the address bar or the phone's history.
-  useEffect(() => { if (location.hash) history.replaceState(null, '', location.pathname); }, []);
+  // On this computer it stays, so that reloading the page simply reconnects.
+  useEffect(() => {
+    if (isAgentView) { if (code) void connectRemote(code); }
+    else if (location.hash) history.replaceState(null, '', location.pathname);
+  }, []);
   return (
     <form className="welcome" onSubmit={(e) => { e.preventDefault(); void connectRemote(code); }}>
       <h2>{t('Control your supply from here')}</h2>
@@ -300,6 +304,12 @@ function Control({ s, onBench, onSettings }: { s: Snapshot; onBench: () => void;
           <div><dt>{t('Charge counted')}</dt><dd><bdi>{s.metering ? charge(s.ampHours) : t('Off in Settings')}</bdi></dd></div>
           <div><dt>{t('Energy counted')}</dt><dd><bdi>{s.metering ? energy(s.wattHours) : t('Off in Settings')}</bdi></dd></div>
         </dl>
+        {app.actions.length > 0 && (
+          <section className="agent-log">
+            <h2>{t('Agent activity')}</h2>
+            <ol dir="ltr" lang="en">{app.actions.map((a, i) => <li key={app.actions.length - i}><time>{clock(a.time)}</time> {a.text}</li>)}</ol>
+          </section>
+        )}
         {app.simulated && <SimulatedLoadPicker />}
       </aside>
 

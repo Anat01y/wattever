@@ -346,5 +346,6 @@
  "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "Блок живлення часто надсилає покази, лише поки панель заблокована: приблизно двічі на секунду, а не кожні 2 секунди.",
  "This is above 1C, the usual limit.": "Це вище за 1C, звичайну межу.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Заряджання струмом {rate} може перегріти акумулятор, пошкодити його або спричинити пожежу. Продовжуйте, лише якщо його документація дозволяє струм заряджання {current}. Стежте за температурою самі: застосунок її не бачить.",
- "The datasheet allows this current, and I accept the risk": "Документація дозволяє цей струм, і я приймаю ризик"
+ "The datasheet allows this current, and I accept the risk": "Документація дозволяє цей струм, і я приймаю ризик",
+ "Agent activity": "Дії ШІ-агента"
 }

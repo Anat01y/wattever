@@ -10,12 +10,17 @@ const REFUSALS: Record<string, string> = {
 /** Set by the desktop app when it serves this page. */
 export const isRemote = document.documentElement.hasAttribute('data-remote');
 
+/** Set when the command line serves this page, so a person can watch what an AI agent does. */
+export const isAgentView = document.documentElement.dataset.remote === 'agent';
+
+export interface AgentAction { time: number; text: string }
+
 /** Talks to a supply shared by the desktop app over Wi-Fi. */
 export class RemoteTransport implements Transport {
   readonly label = 'Wi-Fi';
   private socket: WebSocket | null = null;
 
-  constructor(private readonly code: string) {}
+  constructor(private readonly code: string, private readonly onAction: (action: AgentAction) => void = () => undefined) {}
 
   open(handlers: TransportHandlers): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -26,6 +31,7 @@ export class RemoteTransport implements Transport {
       socket.onmessage = ({ data }) => {
         if (typeof data !== 'string') return handlers.onData(new Uint8Array(data as ArrayBuffer));
         if (data === 'ok') { paired = true; resolve(); }
+        else if (paired) this.onAction(JSON.parse(data) as AgentAction);
         else if (data !== 'wait') reject(new Error(REFUSALS[data] ?? 'The computer refused the connection.'));
       };
       socket.onclose = () => {

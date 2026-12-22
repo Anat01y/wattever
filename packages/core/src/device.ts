@@ -3,6 +3,7 @@ import {
   sessionFrame, toProtection, writeFrame,
   type Frame, type Preset, type Protections, type Snapshot,
 } from './protocol';
+import { quiet } from './quantity';
 import type { Transport } from './transport';
 
 export const LIMITS = {
@@ -175,7 +176,8 @@ export class Dps150 {
   }
 
   private async readAll(): Promise<Snapshot> {
-    const snapshot = decodeSnapshot((await this.exchange(Reg.All)).data);
+    const raw = decodeSnapshot((await this.exchange(Reg.All)).data);
+    const snapshot = { ...raw, ...quiet(raw.current, raw.power) };
     this.update({ snapshot });
     // The supply pushes readings only during a session, so panel mode samples snapshots.
     if (this.state.panelMode) this.emitSample(snapshot.voltage, snapshot.current, snapshot.power);
@@ -361,7 +363,8 @@ export class Dps150 {
     if (!current) return;
     const patch = (change: Partial<Snapshot>) => this.update({ snapshot: { ...current, ...change } });
     if (reg === Reg.Measured && data.length >= 12) {
-      const [voltage, amps, power] = [readFloat(data, 0), readFloat(data, 4), readFloat(data, 8)];
+      const voltage = readFloat(data, 0);
+      const { current: amps, power } = quiet(readFloat(data, 4), readFloat(data, 8));
       patch({ voltage, current: amps, power });
       if (!this.state.panelMode) this.emitSample(voltage, amps, power);
     } else if (data.length === 4) {

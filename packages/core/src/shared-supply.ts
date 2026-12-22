@@ -16,6 +16,8 @@ export interface SharedSupplyOptions {
   isBusy: () => boolean;
   /** Called when a remote switches the output off during a program or charge. */
   stopJob: () => void;
+  /** Called before a remote switches the output. */
+  onOutput?: (on: boolean) => void;
 }
 
 /**
@@ -81,6 +83,7 @@ export class SharedSupply {
 
   private async write(reg: number, data: Uint8Array): Promise<void> {
     const { device } = this;
+    if (reg === Reg.Output) this.options.onOutput?.(data[0] === 1);
     if (reg === Reg.Output && data[0] === 0) {
       if (this.options.isBusy()) this.options.stopJob();
       return device.setOutput(false);

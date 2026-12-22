@@ -346,5 +346,6 @@
  "The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.": "只有在面板鎖定時，電源供應器才會快速傳送讀數：每秒約兩次，而非每 2 秒一次。",
  "This is above 1C, the usual limit.": "這超過了一般上限 1C。",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "以 {rate} 充電可能導致電池過熱、損壞或起火。僅當電池規格書允許 {current} 的充電電流時才可繼續。請自行監測電池溫度：此 App 無法偵測。",
- "The datasheet allows this current, and I accept the risk": "規格書允許此電流，我接受相關風險"
+ "The datasheet allows this current, and I accept the risk": "規格書允許此電流，我接受相關風險",
+ "Agent activity": "AI 代理的操作"
 }

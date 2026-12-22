@@ -16,6 +16,7 @@ Unofficial open-source software. Not affiliated with or endorsed by FNIRSI.
 - **Charge:** Li-ion, LiFePO4, lead-acid and NiMH, with checks before and limits during the charge. Lithium packs can go above 1C, up to 5C, after you confirm that the datasheet allows it
 - **Protect:** safe limits for your project, alarms for trips and lost connections, and a bench view readable from across the room
 - **Languages:** 31, including Arabic, Persian and Hebrew from right to left. It follows your device, or choose one in Settings
+- **AI agents:** any agent that supports MCP can use the supply while you watch the live graph and can stop it. See below
 - **Command line:** status, setpoints, output, protections, presets, programs and CSV logging
 
 ## Where it runs
@@ -31,6 +32,27 @@ Use the supply's **micro-USB** port for data. Its USB-C port only supplies power
 **The supply's own buttons and knob are locked while WattEver is connected.** The supply only sends readings about twice a second while its panel is locked. To keep the buttons and knob working, turn on "Keep the front panel usable while connected" in Settings; readings then arrive every 2 seconds.
 
 The Mac app is not notarized, so macOS warns the first time: open System Settings, Privacy & Security, and choose Open Anyway. On Linux, your user needs access to serial ports, usually through the `dialout` group.
+
+## Use it with an AI agent
+Needs [Node.js](https://nodejs.org) 20 or newer. For Claude Code:
+```sh
+claude mcp add wattever -- npx -y https://github.com/Anat01y/wattever/releases/latest/download/wattever.tgz mcp
+```
+For other agents, add this to their MCP settings:
+```json
+{ "mcpServers": { "wattever": { "command": "npx", "args": ["-y", "https://github.com/Anat01y/wattever/releases/latest/download/wattever.tgz", "mcp"] } } }
+```
+Then ask, for example: *"Power my board with 3.3 V, at most 200 mA, and measure its sleep current."* The agent needs no other guide. To try it without a supply, add `--sim` after `mcp`.
+
+**Watch and step in:** ask the agent for the monitor link. It opens WattEver in your browser with the live graph and a list of what the agent did. If you switch the output off there, the agent has to ask you before it can switch it on again.
+
+**Limits for agents:** 5 V and 1 A, unless you add `--max-volts` and `--max-amps` after `mcp`. Set them to what your project can take. They also apply on the monitor page. They guard against mistakes, not against an agent that can run any command on your computer.
+
+- The agent cannot switch on when something already puts voltage on the output, such as a battery, until you confirm it.
+- When the agent's session ends, whatever it switched on goes off, unless you add `--keep-on`. If its process is killed or the computer sleeps, the output stays on.
+- Only one program can hold the USB port. Press Disconnect in the web or desktop app first.
+- Battery charging is not offered to agents.
+- To keep the page and the supply between sessions, run the same command with `serve` instead of `mcp` and leave it open. Agents without MCP can then use `call status`, `call set '{"volts":3.3}'` and so on.
 
 ## Safety
 - Press **Esc** on any screen to turn the output off. If a dialog or a half-typed value is open, the first press closes that.
@@ -51,6 +73,7 @@ npm test
 npm run dev --workspace apps/ui                  # web app
 npm run tauri --workspace apps/ui -- dev         # desktop app
 npm start --workspace packages/cli -- status     # command line, or add --sim
+npm run build --workspace packages/cli           # package for agents, after building the web app
 ```
 Protocol, simulator, automation and charging logic are in `packages/core` and have no platform code. See [PLAN.md](PLAN.md) for the design.
 

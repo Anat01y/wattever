@@ -1,7 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { Dps150, SimulatedSupply, csvFigure, parseProgram, quantity, runProgram, type Protections, type Sample, type Snapshot } from '@wattever/core';
+import { HubClient, findHub } from './hub';
+import { HubTransport } from './hub-transport';
+import { serveMcp } from './mcp';
 import { NodeSerialTransport, findPorts } from './node-serial';
+import { version } from '../package.json';
 
 const HELP = `WattEver: control a DPS-150 or DPS-150P
 
@@ -16,9 +20,18 @@ Usage: wattever <command> [options]
   protect <name> <value>     Set ovp, ocp, opp, otp or lvp
   preset <1-6> [-v] [-i]     Change a preset
 
+For AI agents, with a page where you can watch and step in:
+  mcp                        Serve the supply as MCP tools. An agent starts this itself
+  serve                      Hold the supply and serve the page until you press Ctrl+C.
+                             Agents and the commands above then share it
+  call <tool> [json]         Use one tool, for agents without MCP. Try: call status
+
 Options:
   --port <path>   Use this port instead of finding one
   --sim           Use the simulated supply
+  --max-volts <n> Highest voltage agents may set, default 5
+  --max-amps <n>  Highest current limit agents may set, default 1
+  --keep-on       Leave the output on when the agent or "serve" ends
   --json          Print status as JSON
   --clear-trip    With "on": clear a tripped protection and switch on`;
 
@@ -43,6 +56,49 @@ function number(value: string | undefined, name: string): number | undefined {
   return parsed;
 }
 
+async function onlyPort(): Promise<string> {
+  const ports = await findPorts();
+  if (ports.length > 1) throw new Error(`Several supplies found, choose one with --port:\n${ports.join('\n')}`);
+  if (!ports[0]) throw new Error('No supply found. Check that a data cable is in its micro-USB port, or try --sim.');
+  return ports[0];
+}
+
+async function agents(command: 'mcp' | 'serve' | 'call', args: string[], values: { port?: string; sim?: boolean; 'max-volts': string; 'max-amps': string; 'keep-on'?: boolean }): Promise<void> {
+  const [maxVolts, maxAmps] = [number(values['max-volts'], '--max-volts')!, number(values['max-amps'], '--max-amps')!];
+  if (maxVolts < 0 || maxVolts > 30 || maxAmps < 0 || maxAmps > 5.1) throw new Error('--max-volts must be 0 to 30 and --max-amps 0 to 5.1');
+  const simulated = values.sim ?? false;
+  const client = new HubClient({
+    simulated, maxVolts, maxAmps, keepOutput: values['keep-on'] ?? false,
+    openTransport: async () => (simulated ? new SimulatedSupply() : new NodeSerialTransport(values.port ?? await onlyPort())),
+  });
+  if (command === 'call') {
+    if (!args[0]) throw new Error('Usage: call <tool> [json]');
+    const input: unknown = args[1] ? JSON.parse(args[1]) : {};
+    // Without a running hub the output would go off again as soon as this command ends.
+    if (!await findHub({ simulated })) throw new Error(`Start "wattever serve${simulated ? ' --sim' : ''}" first and leave it running. It holds the supply between calls.`);
+    return console.log(JSON.stringify(await client.call(args[0], input), null, 2));
+  }
+  let closing = false;
+  const close = () => {
+    if (closing) return;
+    closing = true;
+    void client.close().catch((error: Error) => { console.error(`${error.message}. The output may still be on.`); process.exitCode = 1; }).finally(() => process.exit());
+  };
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, close);
+  if (command === 'serve') {
+    if (await findHub({ simulated })) throw new Error('WattEver is already serving this supply.');
+    const hub = await client.hub();
+    await hub.bench.open().catch((error: Error) => console.error(`${error.message}\nWaiting: the next request tries again.`));
+    console.log(`Watch and control: ${hub.url}\nAgents may use up to ${maxVolts} V and ${maxAmps} A. Press Ctrl+C to stop.`);
+    return;
+  }
+  // The agent closes this when its session ends.
+  process.stdin.on('end', close);
+  process.stdin.on('close', close);
+  onOutputClosed = close;
+  await serveMcp(client, version);
+}
+
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
@@ -54,12 +110,16 @@ async function main(): Promise<void> {
       sim: { type: 'boolean' },
       json: { type: 'boolean' },
       'clear-trip': { type: 'boolean' },
+      'max-volts': { type: 'string', default: '5' },
+      'max-amps': { type: 'string', default: '1' },
+      'keep-on': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
   const [command, ...args] = positionals;
   if (values.help || !command) return console.log(HELP);
   if (command === 'ports') return console.log((await findPorts()).join('\n') || 'No supply found');
+  if (command === 'mcp' || command === 'serve' || command === 'call') return agents(command, args, values);
   if (!['status', 'set', 'on', 'off', 'log', 'run', 'protect', 'preset'].includes(command)) throw new Error(`Unknown command: ${command}\n\n${HELP}`);
 
   const volts = number(values.volts, 'Voltage');
@@ -80,14 +140,12 @@ async function main(): Promise<void> {
   // Longer timers overflow and fire at once.
   if (seconds !== undefined && (seconds < 0 || seconds > 2_000_000)) throw new Error('Seconds must be 0 to 2000000');
 
+  const hub = values.port ? null : await findHub({ simulated: values.sim ?? false });
   let path = values.port;
-  if (!values.sim && !path) {
-    const ports = await findPorts();
-    if (ports.length > 1) throw new Error(`Several supplies found, choose one with --port:\n${ports.join('\n')}`);
-    path = ports[0];
-    if (!path) throw new Error('No supply found. Check the USB data cable, or try --sim.');
+  if (!hub && !values.sim && !path) {
+    path = await onlyPort();
   }
-  const device = new Dps150(values.sim ? new SimulatedSupply() : new NodeSerialTransport(path!));
+  const device = new Dps150(hub ? new HubTransport(hub) : values.sim ? new SimulatedSupply() : new NodeSerialTransport(path!));
   await device.connect();
   try {
     if (command === 'set') {
