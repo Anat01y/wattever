@@ -347,5 +347,7 @@
  "This is above 1C, the usual limit.": "這超過了一般上限 1C。",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "以 {rate} 充電可能導致電池過熱、損壞或起火。僅當電池規格書允許 {current} 的充電電流時才可繼續。請自行監測電池溫度：此 App 無法偵測。",
  "The datasheet allows this current, and I accept the risk": "規格書允許此電流，我接受相關風險",
- "Agent activity": "AI 代理的操作"
+ "Agent activity": "AI 代理的操作",
+ "The AI agent wants to charge a battery": "AI 代理想要為電池充電",
+ "Compare this with the label on your battery. A wrong type or cell count can start a fire.": "請與電池上的標籤核對。類型或串聯數錯誤可能引發火災。"
 }

@@ -1,6 +1,6 @@
 import {
-  Dps150, Recording, STOP_LABELS, TripLatchedError, parseProgram, runProgram,
-  type Program, type Progress, type Protections, type Snapshot, type Transport,
+  CHEMISTRIES, Dps150, Recording, STOP_LABELS, TripLatchedError, needsFastCharge, parseProgram, planCharge, runCharge, runProgram,
+  type ChargePlan, type ChargeSettings, type Chemistry, type Program, type Progress, type Protections, type Snapshot, type Transport,
 } from '@wattever/core';
 
 export interface BenchOptions {
@@ -9,7 +9,12 @@ export interface BenchOptions {
   maxAmps: number;
   /** Told about everything the agent does, for the person watching. */
   onAction?: (text: string) => void;
+  /** Shows a charge for approval, or takes it away again. */
+  onProposal?: (proposal: Proposal | null) => void;
 }
+
+/** A charge the agent asks for. Only the person's page can start it. */
+export interface Proposal { id: number; settings: ChargeSettings; plan: ChargePlan; fast: boolean }
 
 /** The output reads near 0 V when off. More than this means something else supplies the voltage. */
 const FOREIGN_VOLTS = 0.3;
@@ -17,7 +22,8 @@ const IDLE_MS = 10 * 60_000;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const round = (value: number, digits: number) => +value.toFixed(digits);
 
-interface Job { program: Program; abort: AbortController; progress: Progress | null; result: string | null; done: Promise<void> }
+interface Charge { settings: ChargeSettings; plan: ChargePlan; phase: string; startAh: number }
+interface Job { name: string; program?: Program; charge?: Charge; abort: AbortController; progress: Progress | null; result: string | null; done: Promise<void> }
 
 /** One supply on the bench, used by an agent while a person may watch and step in. */
 export class Bench {
@@ -25,6 +31,10 @@ export class Bench {
   /** Everything measured since connecting. */
   private log = new Recording(100_000);
   private job: Job | null = null;
+  proposal: Proposal | null = null;
+  /** How the last charge request or charge ended. */
+  private chargeResult: string | null = null;
+  private answered: () => void = () => undefined;
   private opening: Promise<Dps150> | null = null;
   private lastUse = Date.now();
   /** Set when the person switched the output off, so the agent does not switch it straight back on. */
@@ -82,6 +92,7 @@ export class Bench {
 
   /** The agent is gone. Nobody would notice a problem, so what it switched on goes off. */
   async close(keepOutput: boolean): Promise<void> {
+    this.withdraw('The agent left.');
     if (this.isBusy()) { this.stopJob(); await this.job!.done; }
     const device = this.connected();
     if (device) await device.disconnect({ outputOff: this.agentOn && !keepOutput && device.state.snapshot?.output === true });
@@ -109,7 +120,8 @@ export class Bench {
       max_output_volts: round(s.maxVoltage, 2),
       supply_celsius: round(s.temperature, 1),
       agent_limits: { volts: this.options.maxVolts, amps: this.options.maxAmps },
-      ...(job ? { program: { name: job.program.name, state: job.result ?? 'running', ...(job.result ? {} : { step: (job.progress?.step ?? 0) + 1, of: job.program.steps.length, cycle: (job.progress?.cycle ?? 0) + 1, elapsed_seconds: round(job.progress?.elapsedSeconds ?? 0, 1) }) } } : {}),
+      ...(job?.program ? { program: { name: job.name, state: job.result ?? 'running', ...(job.result ? {} : { step: (job.progress?.step ?? 0) + 1, of: job.program.steps.length, cycle: (job.progress?.cycle ?? 0) + 1, elapsed_seconds: round(job.progress?.elapsedSeconds ?? 0, 1) }) } } : {}),
+      ...(this.proposal || this.chargeResult || this.job?.charge ? { battery_charge: this.chargeState() } : {}),
       notes,
     };
   }
@@ -130,6 +142,7 @@ export class Bench {
     const device = await this.open();
     if (!on) {
       this.act('Output off');
+      this.withdraw('The agent withdrew the request.');
       const running = this.isBusy() ? this.job : null;
       this.stopJob();
       await device.setOutput(false);
@@ -154,7 +167,7 @@ export class Bench {
     if (this.stoppedByPerson && !given.person_agreed) throw new Error('The person watching switched the output off. Ask them why, and pass person_agreed: true only after they say yes.');
     const s = await device.refresh();
     if (!s.output && s.voltage > FOREIGN_VOLTS && !given.source_connected_ok) {
-      throw new Error(`Not switched on: the output is off, yet its terminals carry ${s.voltage.toFixed(3)} V. A battery or another source is probably connected, and driving it can damage it or the supply. If a capacitor is discharging, wait and check status again. Otherwise ask the person what is connected, and pass source_connected_ok: true only if they confirm that this is intended.`);
+      throw new Error(`Not switched on: the output is off, yet its terminals carry ${s.voltage.toFixed(3)} V. A battery or another source is probably connected, and driving it can damage it or the supply. If a capacitor is discharging, wait and check status again. To charge a battery, use charge_battery instead. Otherwise ask the person what is connected, and pass source_connected_ok: true only if they confirm that this is intended.`);
     }
     this.stoppedByPerson = false;
   }
@@ -207,7 +220,7 @@ export class Bench {
     this.checkFree(); // Another agent may have started one meanwhile.
     const limits = Object.entries(program.stop).map(([key, value]) => `${STOP_LABELS[key as keyof typeof STOP_LABELS].toLowerCase()} ${value}`);
     this.act(`Program "${program.name}" started: ${program.steps.length} steps${program.repeat > 1 ? `, ${program.repeat} times` : ''}${limits.length ? `, stops at ${limits.join(', ')}` : ''}`);
-    const job: Job = { program, abort: new AbortController(), progress: null, result: null, done: Promise.resolve() };
+    const job: Job = { name: program.name, program, abort: new AbortController(), progress: null, result: null, done: Promise.resolve() };
     this.job = job;
     const from = Date.now();
     this.agentOn = true;
@@ -223,9 +236,78 @@ export class Bench {
     };
   }
 
+  /** Works out the plan and asks the person. Nothing is changed on the supply before they agree. */
+  async charge({ chemistry, cells, capacity_ah, amps, wait_seconds = 45 }: { chemistry: Chemistry; cells: number; capacity_ah: number; amps?: number; wait_seconds?: number }) {
+    this.checkFree();
+    const settings: ChargeSettings = {
+      chemistry, cells, capacityAh: capacity_ah,
+      chargeAmps: amps ?? Math.max(0.01, round(Math.min(capacity_ah * CHEMISTRIES[chemistry].defaultC, this.options.maxAmps), 2)),
+    };
+    const device = await this.open();
+    const s = await device.refresh();
+    const fast = needsFastCharge(settings);
+    const plan = planCharge({ ...settings, allowFast: fast }, s.maxVoltage);
+    this.checkCaps(plan.voltage, plan.current);
+    if (s.output) throw new Error('Switch the output off first.');
+    if (s.protection !== 'none') throw new Error(`${s.protection} protection has tripped. Find the cause first.`);
+    this.checkFree(); // Another agent may have asked meanwhile.
+    this.chargeResult = null;
+    const proposal: Proposal = { id: Date.now(), settings, plan, fast };
+    this.proposal = proposal;
+    const answer = new Promise<void>((resolve) => { this.answered = resolve; });
+    this.act(`Asked to charge a battery: ${CHEMISTRIES[chemistry].label}, ${cells} in series, ${capacity_ah} Ah, ${plan.voltage} V, ${plan.current} A`);
+    this.options.onProposal?.(proposal);
+    await Promise.race([answer, sleep(wait_seconds * 1000)]);
+    return { battery_charge: this.chargeState(), terminals_volts: round(device.state.snapshot?.voltage ?? 0, 3) };
+  }
+
+  private chargeState() {
+    const { proposal, job } = this;
+    const plan = proposal?.plan ?? job?.charge?.plan;
+    const delivered = job?.charge && this.isBusy() ? { phase: job.charge.phase, delivered_ah: round(Math.max(0, (this.device?.state.snapshot?.ampHours ?? 0) - job.charge.startAh), 5) } : {};
+    return {
+      state: proposal ? 'waiting for the person to approve it on the monitor page. Give them the link; follow it with status' : this.chargeResult ?? 'charging. Follow it with status, stop it with output on: false',
+      ...delivered,
+      ...(plan ? { plan: { volts: plan.voltage, amps: plan.current, full_below_amps: plan.cutoffAmps, max_hours: round(plan.maxSeconds / 3600, 1), max_ah: round(plan.maxAmpHours, 3), will_not_start_below_volts: plan.minPackVolts } } : {}),
+    };
+  }
+
+  private withdraw(reason: string): void {
+    if (!this.proposal) return;
+    this.proposal = null;
+    this.chargeResult = `not started: ${reason}`;
+    this.options.onProposal?.(null);
+    this.answered();
+  }
+
+  /** Only called for the person's page. */
+  answerCharge(id: number, allow: boolean, fastAccepted: boolean): void {
+    const { proposal, device } = this;
+    if (proposal?.id !== id) return;
+    if (!allow || !device) return this.withdraw('The person refused.');
+    if (proposal.fast && !fastAccepted) return;
+    const { settings, plan } = proposal;
+    this.proposal = null;
+    this.stoppedByPerson = false;
+    const charge: Charge = { settings, plan, phase: 'checking', startAh: device.state.snapshot?.ampHours ?? 0 };
+    const job: Job = { name: 'Battery charge', charge, abort: new AbortController(), progress: null, result: null, done: Promise.resolve() };
+    this.job = job;
+    this.agentOn = true;
+    this.act('You approved the charge');
+    job.done = runCharge(device, plan, job.abort.signal, { onPhase: (phase) => { charge.phase = phase; } })
+      .then((o) => (o.reason === 'limit' ? `stopped early: ${o.detail}` : o.reason === 'full' ? 'finished: the battery is full' : 'stopped'), (error: Error) => `failed: ${error.message}`)
+      .then((result) => {
+        job.result = this.chargeResult = result;
+        this.agentOn = device.state.snapshot?.output ?? false;
+        this.act(`Battery charge ${result}`);
+      });
+    this.options.onProposal?.(null);
+    this.answered();
+  }
+
   async release() {
     if (this.connected()?.state.snapshot?.output) throw new Error('The output is on and would stay on unwatched. Switch it off first.');
-    if (this.isBusy()) throw new Error('A program is running. Switch the output off first.');
+    this.checkFree();
     await this.connected()?.disconnect();
     return { released: true, note: 'Other programs can use the supply now. The next tool call connects again.' };
   }
@@ -233,7 +315,8 @@ export class Bench {
   private act(text: string): void { this.options.onAction?.(text); }
 
   private checkFree(): void {
-    if (this.isBusy()) throw new Error(`The program "${this.job!.program.name}" is running. Wait for it, or stop it with output on: false.`);
+    if (this.isBusy()) throw new Error(`${this.job!.charge ? 'A battery is charging' : `The program "${this.job!.name}" is running`}. Wait for it, or stop it with output on: false.`);
+    if (this.proposal) throw new Error('The person has not answered the charge request yet. Wait for them, or withdraw it with output on: false.');
   }
 
   private checkCaps(volts?: number, amps?: number): void {

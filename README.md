@@ -51,7 +51,7 @@ Then ask, for example: *"Power my board with 3.3 V, at most 200 mA, and measure 
 - The agent cannot switch on when something already puts voltage on the output, such as a battery, until you confirm it.
 - When the agent's session ends, whatever it switched on goes off, unless you add `--keep-on`. If its process is killed or the computer sleeps, the output stays on.
 - Only one program can hold the USB port. Press Disconnect in the web or desktop app first.
-- Battery charging is not offered to agents.
+- An agent can ask to charge a battery, with the same profiles, checks and limits as the app. Charging starts only after you compare the plan with the battery's label and approve it on the monitor page. With the usual 5 V limit, only a single cell fits.
 - To keep the page and the supply between sessions, run the same command with `serve` instead of `mcp` and leave it open. Agents without MCP can then use `call status`, `call set '{"volts":3.3}'` and so on.
 
 ## Safety

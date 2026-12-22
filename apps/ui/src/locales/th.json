@@ -347,5 +347,7 @@
  "This is above 1C, the usual limit.": "ค่านี้สูงกว่า 1C ซึ่งเป็นขีดจำกัดปกติ",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "การชาร์จที่ {rate} อาจทำให้แบตเตอรี่ร้อนเกินไป เสียหาย หรือเกิดไฟไหม้ ดำเนินการต่อเฉพาะเมื่อเอกสารข้อมูลของแบตเตอรี่อนุญาตกระแสชาร์จ {current} เท่านั้น และเฝ้าดูอุณหภูมิด้วยตัวเอง เพราะแอปนี้มองไม่เห็นอุณหภูมิ",
  "The datasheet allows this current, and I accept the risk": "เอกสารข้อมูลอนุญาตกระแสนี้ และฉันยอมรับความเสี่ยง",
- "Agent activity": "กิจกรรมของเอเจนต์ AI"
+ "Agent activity": "กิจกรรมของเอเจนต์ AI",
+ "The AI agent wants to charge a battery": "เอเจนต์ AI ต้องการชาร์จแบตเตอรี่",
+ "Compare this with the label on your battery. A wrong type or cell count can start a fire.": "เทียบข้อมูลนี้กับฉลากบนแบตเตอรี่ของคุณ ชนิดหรือจำนวนเซลล์ที่ผิดอาจทำให้เกิดไฟไหม้"
 }

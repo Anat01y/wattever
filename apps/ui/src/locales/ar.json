@@ -347,5 +347,7 @@
  "This is above 1C, the usual limit.": "هذا أعلى من 1C، وهو الحد المعتاد.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "قد يؤدي الشحن بمعدل {rate} إلى سخونة البطارية المفرطة أو تلفها أو نشوب حريق. لا تتابع إلا إذا كانت ورقة بياناتها تسمح بتيار شحن {current}. راقب حرارتها بنفسك: لا يستطيع هذا التطبيق معرفتها.",
  "The datasheet allows this current, and I accept the risk": "ورقة البيانات تسمح بهذا التيار، وأقبل المخاطرة",
- "Agent activity": "نشاط الوكيل الذكي"
+ "Agent activity": "نشاط الوكيل الذكي",
+ "The AI agent wants to charge a battery": "يريد الوكيل الذكي شحن بطارية",
+ "Compare this with the label on your battery. A wrong type or cell count can start a fire.": "قارن هذا بالملصق الموجود على بطاريتك. قد يؤدي النوع أو عدد الخلايا الخاطئ إلى نشوب حريق."
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { LIMITS, type Channel, type Guard, type Protections, type Snapshot } from '@wattever/core';
 import { AutomatePanel } from './AutomatePanel';
-import { BatteryPanel } from './BatteryPanel';
+import { BatteryPanel, ChargeRequest } from './BatteryPanel';
 import { Dialog, Hideable, NumberField } from './controls';
 import { Graph } from './Graph';
 import { InfoPanel } from './InfoPanel';
@@ -57,7 +57,7 @@ export function App() {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
       if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || event.isComposing || app.dialog) return;
-      if (!connected) return;
+      if (!connected || (app.proposal && !snapshot.output)) return;
       // The emergency key works everywhere, even in a field. Dialogs and unsent edits use Esc to cancel first.
       if (event.key === 'Escape' && (snapshot.output || app.job)) {
         event.preventDefault();
@@ -146,6 +146,7 @@ export function App() {
           : <Control s={snapshot} onBench={() => setBench(true)} onSettings={() => setTab('settings')} />}
       </main>
 
+      {app.proposal && <ChargeRequest key={app.proposal.id} proposal={app.proposal} />}
       {app.dialog?.kind === 'trip' && (
         <Dialog title={t('{name}: protection tripped', { name: t(TRIPS[app.dialog.protection]!) })} onClose={closeDialog}>
           <p>{t('The supply clears a trip and turns its output on with the same command. Fix the cause first: your load will be powered again.')}</p>

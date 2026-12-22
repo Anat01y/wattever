@@ -178,3 +178,5 @@ ol li[aria-current] { background: var(--panel); box-shadow: inset 0 0 0 2px var(
 }
 
 .agent-log h2 { font-size: 15px; } .agent-log ol { list-style: none; margin: 8px 0 0; padding: 0; max-height: 220px; overflow-y: auto; font-size: 14px; } .agent-log li { padding: 4px 0; overflow-wrap: anywhere; } .agent-log time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.charge-request p { margin: 0; } .charge-request h3 { margin: 0; font-size: 15px; } .charge-request .actions { width: 100%; }
+.charge-request p:focus { outline: none; }

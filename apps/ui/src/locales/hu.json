@@ -347,5 +347,7 @@
  "This is above 1C, the usual limit.": "Ez több mint 1C, a szokásos határérték.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "A {rate} sebességű töltés túlmelegítheti vagy károsíthatja az akkumulátort, vagy tüzet okozhat. Csak akkor folytassa, ha az adatlapja megengedi a(z) {current} töltőáramot. A hőmérsékletét Ön figyelje: az alkalmazás nem látja.",
  "The datasheet allows this current, and I accept the risk": "Az adatlap megengedi ezt az áramot, és vállalom a kockázatot",
- "Agent activity": "Az MI-ügynök tevékenysége"
+ "Agent activity": "Az MI-ügynök tevékenysége",
+ "The AI agent wants to charge a battery": "Az MI-ügynök akkumulátort szeretne tölteni",
+ "Compare this with the label on your battery. A wrong type or cell count can start a fire.": "Vesse össze ezt az akkumulátor címkéjével. A rossz típus vagy cellaszám tüzet okozhat."
 }

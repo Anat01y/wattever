@@ -7,10 +7,11 @@ export const INSTRUCTIONS = `Controls a real FNIRSI DPS-150 bench power supply. 
 - Every change answers with fresh readings, so there is no need to call status after it.
 - Units are volts, amps, watts and seconds. The DPS-150P measures microamps; one reading arrives about every 0.6 s.
 - Give the person the monitor_url from status: they can watch the live graph there and switch the output off.
+- To charge a battery use charge_battery, nothing else.
 - Switch the output off when you are done. The supply keeps it on otherwise.`;
 
 const agreed = {
-  source_connected_ok: z.boolean().optional().describe('The person confirmed that a battery or another source on the output is intended'),
+  source_connected_ok: z.boolean().optional().describe('The person confirmed that a battery or another source on the output is intended. Not for charging: use charge_battery'),
   person_agreed: z.boolean().optional().describe('The person switched the output off and has now said it may go on again'),
 };
 const volts = z.number().min(0).max(30);
@@ -66,6 +67,17 @@ export const TOOLS: Record<string, Tool> = {
     description: 'Set the limits at which the supply itself cuts the output: over-voltage, over-current, over-power, over-temperature, low input voltage.',
     input: z.object({ ovp: volts.optional(), ocp: amps.optional(), opp: z.number().min(0).max(150).optional(), otp: z.number().min(0).max(99).optional(), lvp: volts.optional() }),
     call: (bench, args) => bench.protect(args),
+  },
+  charge_battery: {
+    description: 'Charge a battery with the right voltage, cutoff, time and capacity limits. This is the only correct way to charge: never do it with set, output or run_program. It only asks: charging starts when the person approves the plan on the monitor page, so give them the monitor_url. Take type, cells and capacity from the label or the person, never guess them.',
+    input: z.object({
+      chemistry: z.enum(['li-ion', 'li-ion-hv', 'lifepo4', 'lead-acid', 'nimh']).describe('li-ion: 4.20 V per cell, also LiPo. li-ion-hv: 4.35 V, only if the label says so'),
+      cells: z.number().int().min(1).describe('Cells in series: a 2S2P pack has 2'),
+      capacity_ah: z.number().min(0.05).max(500).describe('Whole pack, in Ah'),
+      amps: amps.optional().describe('Default: a gentle current for this type. Above 1C only if the datasheet allows it'),
+      wait_seconds: z.number().min(0).max(50).optional().describe('How long to wait for the answer. Default 45'),
+    }),
+    call: (bench, args) => bench.charge(args),
   },
   release: {
     description: 'Free the USB port so that another program can use the supply. Only needed when the person asks.',

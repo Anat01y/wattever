@@ -25,7 +25,7 @@ async function rig(load: SimulatedLoad = { kind: 'resistor', ohms: 10 }) {
 
 /** The person's browser page. */
 class Page implements Transport {
-  readonly label = 'page'; actions: string[] = []; ws!: WebSocket;
+  readonly label = 'page'; actions: string[] = []; proposal: any = null; ws!: WebSocket;
   constructor(readonly hub: Hub, readonly code = hub.code, readonly origin = new URL(hub.url).origin) {}
   open(h: TransportHandlers) {
     return new Promise<void>((resolve, reject) => {
@@ -35,12 +35,13 @@ class Page implements Transport {
         if (binary) h.onData(new Uint8Array(data as Buffer));
         else if (String(data) === 'ok') resolve();
         else if (String(data) === 'wrong') reject(new Error('wrong'));
-        else this.actions.push(JSON.parse(String(data)).text);
+        else { const m = JSON.parse(String(data)); if ('proposal' in m) this.proposal = m.proposal; else this.actions.push(m.text); }
       });
     });
   }
   async write(b: Uint8Array) { this.ws.send(b); }
   async close() { this.ws.close(); }
+  answer(allow: boolean, fast = false) { this.ws.send(JSON.stringify({ charge: this.proposal.id, allow, fast })); }
 }
 
 it('lets an agent set, switch, measure and read microamps', async () => {
@@ -87,6 +88,37 @@ it('shows the person what the agent does and lets them stop it', async () => {
   expect(await call('output', { on: true, person_agreed: true })).toMatchObject({ output: 'on' });
 }, 20_000);
 
+const cell = (volts: number) => ({ kind: 'battery', emptyVolts: 3, fullVolts: 4.2, ohms: 0.1, capacityAh: 0.05, charge: (volts - 3) / 1.2 }) as SimulatedLoad;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+it('charges a battery only after the person approves, until it is full', async () => {
+  const { supply, hub, call } = await rig(cell(4.197));
+  const page = new Page(hub); const person = new Dps150(page); await person.connect(); undo.push(() => person.disconnect());
+  const asked = await call('charge_battery', { chemistry: 'li-ion', cells: 1, capacity_ah: 0.05, amps: 0.05, wait_seconds: 1 });
+  expect(asked).toMatchObject({ battery_charge: { state: expect.stringContaining('waiting for the person'), plan: { volts: 4.2, amps: 0.05 } }, monitor_url: hub.url });
+  expect(supply.output).toBe(false); expect(page.proposal).toMatchObject({ settings: { chemistry: 'li-ion', cells: 1 }, fast: false });
+  await expect(call('output', { on: true, source_connected_ok: true })).rejects.toThrow(/not answered the charge request/);
+  page.answer(true); await wait(2500);
+  expect(page.proposal).toBeNull(); expect((await call('status')).battery_charge.state).toContain('charging'); expect(supply.output).toBe(true);
+  await expect(call('set', { volts: 5 })).rejects.toThrow(/battery is charging/);
+  let state = ''; for (let i = 0; i < 30 && !/^(fin|fail|stop)/.test(state); i++) { await wait(1000); state = (await call('status')).battery_charge.state; }
+  expect(state).toBe('finished: the battery is full'); expect(supply.output).toBe(false);
+}, 45_000);
+
+it('does not charge when refused, withdrawn, above the limits or too fast', async () => {
+  const { supply, hub, call } = await rig(cell(3.7));
+  const page = new Page(hub); const person = new Dps150(page); await person.connect(); undo.push(() => person.disconnect());
+  const ask = (more: object = {}) => call('charge_battery', { chemistry: 'li-ion', cells: 1, capacity_ah: 0.05, wait_seconds: 5, ...more });
+  await expect(ask({ cells: 2 })).rejects.toThrow(/limit the person set for agents/);
+  await expect(ask({ amps: 0.3 })).rejects.toThrow(/too high/);
+  const refused = ask(); await wait(1000); page.answer(false); expect((await refused).battery_charge.state).toBe('not started: The person refused.');
+  const taken = ask(); await wait(1000); await call('output', { on: false }); expect((await taken).battery_charge.state).toContain('withdrew'); expect(page.proposal).toBeNull();
+  const fast = ask({ amps: 0.1 }); await wait(1000); expect(page.proposal.fast).toBe(true);
+  page.answer(true, false); await wait(500); expect(supply.output).toBe(false); // The extra warning was not accepted.
+  page.answer(true, true); expect((await fast).battery_charge.state).toContain('charging'); await wait(1500); expect(supply.output).toBe(true);
+  await person.setOutput(false); await wait(1500); expect((await call('status')).battery_charge.state).toMatch(/^(stopped|failed)/); expect(supply.output).toBe(false);
+}, 30_000);
+
 it('keeps other websites and strangers out', async () => {
   const { hub } = await rig(); const base = new URL(hub.url).origin;
   await expect(new Page(hub, hub.code, 'https://evil.example').open({ onData() {}, onLost() {} })).rejects.toThrow(/403/);
@@ -112,7 +144,7 @@ it('works for a real MCP client over standard input and output', async () => {
   const transport = new StdioClientTransport({ command: process.execPath, args: ['--import', 'tsx', 'packages/cli/src/main.ts', 'mcp', '--sim', '--max-volts', '9'], env: { ...process.env as Record<string, string>, HOME: folder(), USERPROFILE: '' } });
   const client = new Client({ name: 'test', version: '1' }); await client.connect(transport); undo.push(() => client.close());
   expect(client.getInstructions()).toContain('Start with status');
-  expect((await client.listTools()).tools.map((t) => t.name)).toEqual(['status', 'set', 'output', 'measure', 'run_program', 'protect', 'release']);
+  expect((await client.listTools()).tools.map((t) => t.name)).toEqual(['status', 'set', 'output', 'measure', 'run_program', 'protect', 'charge_battery', 'release']);
   const call = async (name: string, args: object = {}) => { const r = await client.callTool({ name, arguments: { ...args } }) as any; return r.isError ? r.content[0].text : JSON.parse(r.content[0].text); };
   expect(await call('set', { volts: 9, amps: 0.5 })).toMatchObject({ set: { volts: 9, amps: 0.5 } });
   expect(await call('set', { volts: 10 })).toContain('Only they can raise it');

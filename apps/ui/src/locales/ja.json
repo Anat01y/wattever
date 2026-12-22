@@ -347,5 +347,7 @@
  "This is above 1C, the usual limit.": "通常の上限である 1C を超えています。",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "{rate} での充電は、電池の過熱、損傷、火災の原因になることがあります。データシートで {current} の充電電流が許容されている場合にのみ続行してください。温度はご自身で監視してください。このアプリでは検知できません。",
  "The datasheet allows this current, and I accept the risk": "データシートでこの電流が許容されており、リスクを承諾します",
- "Agent activity": "AI エージェントの操作"
+ "Agent activity": "AI エージェントの操作",
+ "The AI agent wants to charge a battery": "AI エージェントが電池の充電を求めています",
+ "Compare this with the label on your battery. A wrong type or cell count can start a fire.": "電池のラベルと照らし合わせてください。種類やセル数を間違えると火災の原因になります。"
 }

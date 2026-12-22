@@ -347,5 +347,7 @@
  "This is above 1C, the usual limit.": "Bu, olağan sınır olan 1C değerinin üzerinde.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "{rate} ile şarj etmek pili aşırı ısıtabilir, pile zarar verebilir veya yangın çıkarabilir. Yalnızca pilin veri sayfası {current} şarj akımına izin veriyorsa devam edin. Sıcaklığını kendiniz izleyin: bu uygulama göremez.",
  "The datasheet allows this current, and I accept the risk": "Veri sayfası bu akıma izin veriyor ve riski kabul ediyorum",
- "Agent activity": "Yapay zekâ aracısının işlemleri"
+ "Agent activity": "Yapay zekâ aracısının işlemleri",
+ "The AI agent wants to charge a battery": "Yapay zekâ aracısı bir pili şarj etmek istiyor",
+ "Compare this with the label on your battery. A wrong type or cell count can start a fire.": "Bunu pilinizin etiketiyle karşılaştırın. Yanlış tür veya hücre sayısı yangın çıkarabilir."
 }

@@ -347,5 +347,7 @@
  "This is above 1C, the usual limit.": "Das liegt über 1C, dem üblichen Grenzwert.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Laden mit {rate} kann den Akku überhitzen, beschädigen oder einen Brand auslösen. Fahren Sie nur fort, wenn das Datenblatt einen Ladestrom von {current} erlaubt. Überwachen Sie die Temperatur selbst: Diese App kann sie nicht erfassen.",
  "The datasheet allows this current, and I accept the risk": "Das Datenblatt erlaubt diesen Strom, und ich akzeptiere das Risiko",
- "Agent activity": "Aktivität des KI-Agenten"
+ "Agent activity": "Aktivität des KI-Agenten",
+ "The AI agent wants to charge a battery": "Der KI-Agent möchte einen Akku laden",
+ "Compare this with the label on your battery. A wrong type or cell count can start a fire.": "Vergleichen Sie dies mit dem Etikett auf Ihrem Akku. Ein falscher Typ oder eine falsche Zellenzahl kann einen Brand auslösen."
 }

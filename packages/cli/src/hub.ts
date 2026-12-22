@@ -20,7 +20,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 /** Beside the packaged program, or the app's own build when running from the repository. */
 export const UI = [join(here, 'ui'), join(here, '../../../apps/ui/dist')].find((path) => existsSync(join(path, 'index.html')));
 
-export interface HubOptions extends Omit<BenchOptions, 'onAction'> { simulated: boolean; keepOutput: boolean; stateDir?: string; port?: number }
+export interface HubOptions extends Omit<BenchOptions, 'onAction' | 'onProposal'> { simulated: boolean; keepOutput: boolean; stateDir?: string; port?: number }
 interface Address { port: number; token: string }
 
 const stateFile = (o: Pick<HubOptions, 'simulated' | 'stateDir'>) => join(o.stateDir ?? join(homedir(), '.wattever'), o.simulated ? 'simulator.json' : 'supply.json');
@@ -43,7 +43,7 @@ export class Hub {
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly options: HubOptions) {
-    this.bench = new Bench({ ...options, onAction: (text) => this.tell(text) });
+    this.bench = new Bench({ ...options, onAction: (text) => this.tell(text), onProposal: (proposal) => { for (const page of this.pages) page.send(JSON.stringify({ proposal })); } });
     this.server.on('upgrade', (request, socket, head) => {
       // Only this server's own page, or a local program with the token, so other websites cannot reach the supply.
       const agent = this.hasToken(request);
@@ -93,7 +93,7 @@ export class Hub {
     if (!parsed.success) throw new Error(parsed.error.issues.map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; '));
     try {
       const result = await tool.call(this.bench, parsed.data);
-      return name === 'status' ? { ...result, monitor_url: this.url } : result;
+      return name === 'status' || name === 'charge_battery' ? { ...result, monitor_url: this.url } : result;
     } catch (error) {
       // The core's advice is for people using the app.
       throw new Error((error as Error).message.replace(/ Change it in Settings if this is intended\.$/, ' Only the person can raise it.'));
@@ -143,9 +143,19 @@ export class Hub {
       const stop = device.onState(({ status }) => { if (status === 'disconnected') ws.close(); });
       if (person) this.pages.add(ws);
       ws.on('close', () => { stop(); shared!.close(); this.pages.delete(ws); });
-      ws.on('message', (data, binary) => { if (binary) shared!.receive(new Uint8Array(data as Buffer)); });
+      ws.on('message', (data, binary) => {
+        if (binary) return shared!.receive(new Uint8Array(data as Buffer));
+        if (!person) return;
+        try {
+          const { charge, allow, fast } = JSON.parse(String(data)) as { charge: number; allow: boolean; fast: boolean };
+          this.bench.answerCharge(charge, allow === true, fast === true);
+        } catch { /* Not from our page. */ }
+      });
       ws.send('ok');
-      if (person) for (const action of this.actions) ws.send(JSON.stringify(action));
+      if (person) {
+        for (const action of this.actions) ws.send(JSON.stringify(action));
+        ws.send(JSON.stringify({ proposal: this.bench.proposal }));
+      }
     } catch (error) {
       ws.close(1011, (error as Error).message.slice(0, 120));
     }

@@ -1,4 +1,4 @@
-import type { Transport, TransportHandlers } from '@wattever/core';
+import type { ChargePlan, ChargeSettings, Transport, TransportHandlers } from '@wattever/core';
 
 const REFUSALS: Record<string, string> = {
   wrong: 'That pairing code is not right.',
@@ -14,13 +14,16 @@ export const isRemote = document.documentElement.hasAttribute('data-remote');
 export const isAgentView = document.documentElement.dataset.remote === 'agent';
 
 export interface AgentAction { time: number; text: string }
+/** A battery charge that an agent asks for. */
+export interface Proposal { id: number; settings: ChargeSettings; plan: ChargePlan; fast: boolean }
+export type AgentMessage = AgentAction | { proposal: Proposal | null };
 
 /** Talks to a supply shared by the desktop app over Wi-Fi. */
 export class RemoteTransport implements Transport {
   readonly label = 'Wi-Fi';
   private socket: WebSocket | null = null;
 
-  constructor(private readonly code: string, private readonly onAction: (action: AgentAction) => void = () => undefined) {}
+  constructor(private readonly code: string, private readonly onMessage: (message: AgentMessage) => void = () => undefined) {}
 
   open(handlers: TransportHandlers): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -31,7 +34,7 @@ export class RemoteTransport implements Transport {
       socket.onmessage = ({ data }) => {
         if (typeof data !== 'string') return handlers.onData(new Uint8Array(data as ArrayBuffer));
         if (data === 'ok') { paired = true; resolve(); }
-        else if (paired) this.onAction(JSON.parse(data) as AgentAction);
+        else if (paired) this.onMessage(JSON.parse(data) as AgentMessage);
         else if (data !== 'wait') reject(new Error(REFUSALS[data] ?? 'The computer refused the connection.'));
       };
       socket.onclose = () => {
@@ -40,6 +43,10 @@ export class RemoteTransport implements Transport {
       };
       this.socket = socket;
     });
+  }
+
+  answerCharge(id: number, allow: boolean, fast: boolean): void {
+    this.socket?.send(JSON.stringify({ charge: id, allow, fast }));
   }
 
   async write(bytes: Uint8Array): Promise<void> {

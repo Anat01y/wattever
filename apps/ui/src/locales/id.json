@@ -347,5 +347,7 @@
  "This is above 1C, the usual limit.": "Ini di atas 1C, batas yang lazim.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Mengisi pada {rate} dapat membuat baterai terlalu panas, merusaknya, atau menimbulkan kebakaran. Lanjutkan hanya jika lembar datanya mengizinkan arus pengisian {current}. Pantau sendiri suhunya: aplikasi ini tidak dapat melihatnya.",
  "The datasheet allows this current, and I accept the risk": "Lembar data mengizinkan arus ini, dan saya menerima risikonya",
- "Agent activity": "Aktivitas agen AI"
+ "Agent activity": "Aktivitas agen AI",
+ "The AI agent wants to charge a battery": "Agen AI ingin mengisi baterai",
+ "Compare this with the label on your battery. A wrong type or cell count can start a fire.": "Bandingkan ini dengan label pada baterai Anda. Jenis atau jumlah sel yang salah dapat menimbulkan kebakaran."
 }

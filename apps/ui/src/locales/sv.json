@@ -347,5 +347,7 @@
  "This is above 1C, the usual limit.": "Detta är över 1C, den vanliga gränsen.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Laddning med {rate} kan överhetta batteriet, skada det eller orsaka brand. Fortsätt bara om databladet tillåter en laddström på {current}. Håll själv koll på temperaturen: appen kan inte se den.",
  "The datasheet allows this current, and I accept the risk": "Databladet tillåter den här strömmen och jag accepterar risken",
- "Agent activity": "AI-agentens aktivitet"
+ "Agent activity": "AI-agentens aktivitet",
+ "The AI agent wants to charge a battery": "AI-agenten vill ladda ett batteri",
+ "Compare this with the label on your battery. A wrong type or cell count can start a fire.": "Jämför detta med etiketten på batteriet. Fel typ eller antal celler kan orsaka brand."
 }

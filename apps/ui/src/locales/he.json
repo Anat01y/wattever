@@ -347,5 +347,7 @@
  "This is above 1C, the usual limit.": "זה מעל 1C, המגבלה המקובלת.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "טעינה בקצב {rate} עלולה לחמם את הסוללה יתר על המידה, להזיק לה או לגרום לשריפה. המשיכו רק אם דף הנתונים שלה מתיר זרם טעינה של {current}. עקבו בעצמכם אחר הטמפרטורה שלה: האפליקציה לא יכולה לראות אותה.",
  "The datasheet allows this current, and I accept the risk": "דף הנתונים מתיר את הזרם הזה, ואני מקבל/ת את הסיכון",
- "Agent activity": "פעילות סוכן ה-AI"
+ "Agent activity": "פעילות סוכן ה-AI",
+ "The AI agent wants to charge a battery": "סוכן ה-AI רוצה לטעון סוללה",
+ "Compare this with the label on your battery. A wrong type or cell count can start a fire.": "השוו את הנתונים לתווית שעל הסוללה. סוג או מספר תאים שגוי עלול לגרום לשריפה."
 }

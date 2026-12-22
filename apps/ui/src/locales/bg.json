@@ -347,5 +347,7 @@
  "This is above 1C, the usual limit.": "Това е над 1C, обичайната граница.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Зареждането с {rate} може да прегрее батерията, да я повреди или да причини пожар. Продължете само ако техническите ѝ данни позволяват ток на зареждане {current}. Следете температурата ѝ сами: приложението не я вижда.",
  "The datasheet allows this current, and I accept the risk": "Техническите данни позволяват този ток и приемам риска",
- "Agent activity": "Действия на AI агента"
+ "Agent activity": "Действия на AI агента",
+ "The AI agent wants to charge a battery": "AI агентът иска да зареди батерия",
+ "Compare this with the label on your battery. A wrong type or cell count can start a fire.": "Сравнете това с етикета на батерията. Грешен тип или брой клетки може да причини пожар."
 }

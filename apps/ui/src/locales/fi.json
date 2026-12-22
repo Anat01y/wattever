@@ -347,5 +347,7 @@
  "This is above 1C, the usual limit.": "Tämä ylittää tavanomaisen rajan 1C.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Lataaminen nopeudella {rate} voi ylikuumentaa akun, vaurioittaa sitä tai sytyttää tulipalon. Jatka vain, jos akun datalehti sallii latausvirran {current}. Valvo lämpötilaa itse: sovellus ei näe sitä.",
  "The datasheet allows this current, and I accept the risk": "Datalehti sallii tämän virran, ja hyväksyn riskin",
- "Agent activity": "Tekoälyagentin toiminta"
+ "Agent activity": "Tekoälyagentin toiminta",
+ "The AI agent wants to charge a battery": "Tekoälyagentti haluaa ladata akun",
+ "Compare this with the label on your battery. A wrong type or cell count can start a fire.": "Vertaa tätä akun tarraan. Väärä tyyppi tai kennomäärä voi sytyttää tulipalon."
 }

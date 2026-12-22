@@ -347,5 +347,7 @@
  "This is above 1C, the usual limit.": "این بیشتر از 1C، یعنی حد معمول، است.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "شارژ با نرخ {rate} می‌تواند باتری را بیش از حد داغ کند، به آن آسیب بزند یا باعث آتش‌سوزی شود. فقط اگر برگهٔ مشخصات آن جریان شارژ {current} را مجاز می‌داند ادامه دهید. دمای آن را خودتان زیر نظر بگیرید: این برنامک آن را نمی‌بیند.",
  "The datasheet allows this current, and I accept the risk": "برگهٔ مشخصات این جریان را مجاز می‌داند و خطر را می‌پذیرم",
- "Agent activity": "فعالیت عامل هوش مصنوعی"
+ "Agent activity": "فعالیت عامل هوش مصنوعی",
+ "The AI agent wants to charge a battery": "عامل هوش مصنوعی می‌خواهد یک باتری را شارژ کند",
+ "Compare this with the label on your battery. A wrong type or cell count can start a fire.": "این را با برچسب روی باتری مقایسه کنید. نوع یا تعداد سلول اشتباه می‌تواند باعث آتش‌سوزی شود."
 }

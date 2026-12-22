@@ -347,5 +347,7 @@
  "This is above 1C, the usual limit.": "Mức này cao hơn 1C, giới hạn thông thường.",
  "Charging at {rate} can overheat the battery, damage it or start a fire. Only continue if its datasheet allows a charge current of {current}. Watch its temperature yourself: this app can’t see it.": "Sạc ở {rate} có thể làm pin quá nóng, hư hỏng hoặc gây cháy. Chỉ tiếp tục nếu bảng thông số của pin cho phép dòng sạc {current}. Hãy tự theo dõi nhiệt độ pin: ứng dụng này không đo được.",
  "The datasheet allows this current, and I accept the risk": "Bảng thông số cho phép dòng này và tôi chấp nhận rủi ro",
- "Agent activity": "Hoạt động của tác nhân AI"
+ "Agent activity": "Hoạt động của tác nhân AI",
+ "The AI agent wants to charge a battery": "Tác nhân AI muốn sạc pin",
+ "Compare this with the label on your battery. A wrong type or cell count can start a fire.": "Hãy so sánh với nhãn trên pin. Sai loại hoặc sai số cell có thể gây cháy."
 }

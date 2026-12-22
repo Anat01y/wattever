@@ -12,7 +12,7 @@ import { isAndroidApp, isDesktopApp } from './platform';
 import { startSharing, type Sharing } from './sharing';
 import { STARTER, loadPrograms } from './programs';
 import { AndroidSerialTransport } from './transports/android-serial';
-import { RemoteTransport, isRemote, type AgentAction } from './transports/remote';
+import { RemoteTransport, isRemote, type AgentAction, type Proposal } from './transports/remote';
 import { TauriSerialTransport } from './transports/tauri-serial';
 import { WebSerialTransport } from './transports/web-serial';
 import { WebUsbTransport } from './transports/web-usb';
@@ -37,6 +37,7 @@ export interface AppState {
   sharing: Sharing | null;
   /** What an AI agent did, newest first. */
   actions: AgentAction[];
+  proposal: Proposal | null;
   /** Edits live here and not in the panels, so changing tabs never loses them. */
   program: Program;
   battery: ChargeSettings;
@@ -46,7 +47,7 @@ export interface AppState {
 }
 
 let state: AppState = {
-  device: IDLE, simulated: false, tick: 0, recordingSince: null, historyVersion: 0, error: null, notice: null, job: null, sharing: null, actions: [], dialog: null,
+  device: IDLE, simulated: false, tick: 0, recordingSince: null, historyVersion: 0, error: null, notice: null, job: null, sharing: null, actions: [], proposal: null, dialog: null,
   program: loadPrograms()[0] ?? STARTER, battery: { chemistry: 'li-ion', cells: 1, capacityAh: 2, chargeAmps: 1 }, unsaved: 0,
 };
 const listeners = new Set<() => void>();
@@ -114,6 +115,7 @@ async function connect(transport: Transport, simulated: boolean): Promise<void> 
     if (tripped(deviceState) && !tripped(before)) chime('alarm');
     if (deviceState.lostReason && !before.lostReason) chime('alarm');
     if (deviceState.status === 'disconnected') {
+      if (state.proposal) set({ proposal: null });
       if (recording) void stopRecording();
       if (endShare) void stopShare();
     }
@@ -154,9 +156,20 @@ export async function connectUsb(): Promise<void> {
   }
 }
 
+let remote: RemoteTransport | null = null;
+export function answerCharge(allow: boolean, fast = false): void {
+  if (state.proposal) remote?.answerCharge(state.proposal.id, allow, fast);
+  set({ proposal: null });
+}
+
 export async function connectRemote(code: string): Promise<void> {
-  set({ actions: [] });
-  await connect(new RemoteTransport(code.trim(), (action) => set({ actions: [action, ...state.actions].slice(0, 50) })), false);
+  set({ actions: [], proposal: null });
+  remote = new RemoteTransport(code.trim(), (message) => {
+    if (!('proposal' in message)) return set({ actions: [message, ...state.actions].slice(0, 50) });
+    if (message.proposal) chime('alarm');
+    set({ proposal: message.proposal });
+  });
+  await connect(remote, false);
 }
 
 let endShare: (() => Promise<void>) | null = null;
