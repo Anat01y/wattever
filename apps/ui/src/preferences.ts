@@ -17,5 +17,10 @@ let guard: Guard = { voltage: limit(saved?.voltage), current: limit(saved?.curre
 export const getGuard = (): Guard => guard;
 export function setGuard(next: Guard): void { guard = next; put('guard', next); }
 
+let panel = get('keepPanel') === true;
+/** Leave the supply's own buttons and knob working while connected. */
+export const keepPanel = () => panel;
+export function saveKeepPanel(on: boolean): void { panel = on; put('keepPanel', on); }
+
 export const isBatteryNoteRead = () => get('batteryNote') === true;
 export const markBatteryNoteRead = () => put('batteryNote', true);

@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { STOP_LABELS, parseProgram, validateProgram, type Program, type Step, type StopConditions } from '@wattever/core';
 import { elapsed } from './format';
+import { N, t, translateMessage } from './i18n';
 import { download, pickText } from './HistoryPanel';
 import { loadPrograms, savePrograms } from './programs';
 import { cancelJob, editProgram, showError, startProgram, useApp } from './store';
 
 const KINDS: Record<Step['kind'], { label: string; create: () => Step }> = {
-  set: { label: 'Hold', create: () => ({ kind: 'set', voltage: 5, current: 0.5, seconds: 5 }) },
-  ramp: { label: 'Ramp', create: () => ({ kind: 'ramp', quantity: 'voltage', from: 1, to: 5, seconds: 10 }) },
-  sweep: { label: 'Sweep', create: () => ({ kind: 'sweep', quantity: 'voltage', from: 1, to: 5, step: 0.5, dwellSeconds: 1 }) },
-  output: { label: 'Output', create: () => ({ kind: 'output', on: true }) },
+  set: { label: N('Hold'), create: () => ({ kind: 'set', voltage: 5, current: 0.5, seconds: 5 }) },
+  ramp: { label: N('Ramp'), create: () => ({ kind: 'ramp', quantity: 'voltage', from: 1, to: 5, seconds: 10 }) },
+  sweep: { label: N('Sweep'), create: () => ({ kind: 'sweep', quantity: 'voltage', from: 1, to: 5, step: 0.5, dwellSeconds: 1 }) },
+  output: { label: N('Output'), create: () => ({ kind: 'output', on: true }) },
 };
 const STOP_UNITS: Record<keyof StopConditions, string> = { currentAbove: 'A', currentBelow: 'A', voltageAbove: 'V', temperatureAbove: '°C', ampHours: 'Ah', seconds: 's' };
 const STOPS = Object.keys(STOP_LABELS) as (keyof StopConditions)[];
@@ -21,7 +22,7 @@ export function Num({ label, unit, value, onChange, optional }: {
   return (
     <label className="num">
       <span>{label}{unit ? ` (${unit})` : ''}</span>
-      <input inputMode="decimal" autoComplete="off" value={text} placeholder={optional ? 'Off' : ''} onChange={(e) => {
+      <input inputMode="decimal" autoComplete="off" value={text} placeholder={optional ? t('Off') : ''} onChange={(e) => {
         setText(e.target.value);
         const raw = e.target.value.trim().replace(',', '.');
         onChange(raw === '' ? (optional ? undefined : NaN) : Number(raw));
@@ -42,7 +43,7 @@ export function AutomatePanel() {
   const setProgram = editProgram;
 
   let problem: string | null = null;
-  try { validateProgram(program); } catch (error) { problem = (error as Error).message; }
+  try { validateProgram(program); } catch (error) { problem = translateMessage((error as Error).message); }
 
   const setStep = (index: number, step: Step) => setProgram({ ...program, steps: program.steps.map((s, i) => (i === index ? step : s)) });
   const replaceSteps = (steps: Step[]) => { setProgram({ ...program, steps }); setVersion(version + 1); };
@@ -63,62 +64,62 @@ export function AutomatePanel() {
     <div className="automate">
       <section>
         <div className="toolbar">
-          <label className="num wide"><span>Program name</span>
+          <label className="num wide"><span>{t('Program name')}</span>
             <input disabled={!!running} value={program.name} maxLength={60} onChange={(e) => setProgram({ ...program, name: e.target.value })} />
           </label>
           <button disabled={!program.name.trim() || !!problem} onClick={() => store([program, ...saved.filter((p) => p.name !== program.name)])}>
-            {saved.some((p) => p.name === program.name) ? 'Update saved' : 'Save'}
+            {saved.some((p) => p.name === program.name) ? t('Update saved') : t('Save')}
           </button>
-          <button disabled={!!problem} onClick={() => download(`${program.name}.json`, JSON.stringify(program, null, 2), 'application/json')}>Export</button>
-          <button disabled={!!running} onClick={() => void importFile()}>Import</button>
+          <button disabled={!!problem} onClick={() => download(`${program.name}.json`, JSON.stringify(program, null, 2), 'application/json')}>{t('Export')}</button>
+          <button disabled={!!running} onClick={() => void importFile()}>{t('Import')}</button>
         </div>
         <ol key={version}>
           {program.steps.map((step, i) => (
             <li key={i} aria-current={running?.step === i ? 'step' : undefined}>
-              <strong>{i + 1}. {KINDS[step.kind].label}</strong>
+              <strong>{i + 1}. {t(KINDS[step.kind].label)}</strong>
               <fieldset className="fields" disabled={!!running}><StepFields step={step} onChange={(next) => setStep(i, next)} /></fieldset>
               <div className="row-actions">
-                <button aria-label={`Move step ${i + 1} up`} disabled={i === 0 || !!running} onClick={() => {
+                <button aria-label={t('Move step {n} up', { n: i + 1 })} disabled={i === 0 || !!running} onClick={() => {
                   const steps = [...program.steps];
                   [steps[i - 1], steps[i]] = [steps[i]!, steps[i - 1]!];
                   replaceSteps(steps);
-                }}>Up</button>
-                <button aria-label={`Remove step ${i + 1}`} disabled={!!running} onClick={() => replaceSteps(program.steps.filter((_, k) => k !== i))}>Remove</button>
+                }}>{t('Up')}</button>
+                <button aria-label={t('Remove step {n}', { n: i + 1 })} disabled={!!running} onClick={() => replaceSteps(program.steps.filter((_, k) => k !== i))}>{t('Remove')}</button>
               </div>
             </li>
           ))}
         </ol>
         <div className="toolbar">
           {Object.entries(KINDS).map(([kind, { label, create }]) => (
-            <button key={kind} disabled={!!running} onClick={() => replaceSteps([...program.steps, create()])}>Add {label.toLowerCase()}</button>
+            <button key={kind} disabled={!!running} onClick={() => replaceSteps([...program.steps, create()])}>+ {t(label)}</button>
           ))}
         </div>
       </section>
       <div className="run-bar">
         {running
-          ? <button className="danger big" onClick={cancelJob}>Stop and turn output off</button>
-          : <button className="primary big" disabled={!connected || !!problem || !!job} onClick={() => void startProgram(program)}>Run program</button>}
-        {!connected && <p className="note">Connect a supply or the simulator on the Control tab first.</p>}
+          ? <button className="danger big" onClick={cancelJob}>{t('Stop and turn output off')}</button>
+          : <button className="primary big" disabled={!connected || !!problem || !!job} onClick={() => void startProgram(program)}>{t('Run program')}</button>}
+        {!connected && <p className="note">{t('Connect a supply or the simulator on the Control tab first.')}</p>}
         {problem && <p className="hint" role="status">{problem}</p>}
-        {running && <p>Step {running.step + 1} of {program.steps.length}, run {running.cycle + 1} of {program.repeat}, {elapsed(running.elapsedSeconds * 1000)} so far</p>}
+        {running && <p>{t('Step {step} of {steps}, run {run} of {runs}, {time} so far', { step: running.step + 1, steps: program.steps.length, run: running.cycle + 1, runs: program.repeat, time: elapsed(running.elapsedSeconds * 1000) })}</p>}
       </div>
       <aside>
-        <p className="note">The output turns off when a program ends, stops or fails. Keep this app open and in front: if it closes, is suspended or the cable is pulled, the supply keeps running at its last setting, so don’t leave a risky load unattended.</p>
+        <p className="note">{t('The output turns off when a program ends, stops or fails. Keep this app open and in front: if it closes, is suspended or the cable is pulled, the supply keeps running at its last setting, so don’t leave a risky load unattended.')}</p>
         <fieldset key={version} disabled={!!running}>
-          <Num label="Times to run" value={program.repeat} onChange={(v) => setProgram({ ...program, repeat: v ?? NaN })} />
-          <h2>Stop early when</h2>
+          <Num label={t('Times to run')} value={program.repeat} onChange={(v) => setProgram({ ...program, repeat: v ?? NaN })} />
+          <h2>{t('Stop early when')}</h2>
           {STOPS.map((key) => (
-            <Num key={key} label={STOP_LABELS[key]} unit={STOP_UNITS[key]} optional value={program.stop[key]} onChange={(v) => setProgram({ ...program, stop: { ...program.stop, [key]: v } })} />
+            <Num key={key} label={t(STOP_LABELS[key])} unit={STOP_UNITS[key]} optional value={program.stop[key]} onChange={(v) => setProgram({ ...program, stop: { ...program.stop, [key]: v } })} />
           ))}
         </fieldset>
-        {saved.length > 0 && <h2>Saved programs</h2>}
+        {saved.length > 0 && <h2>{t('Saved programs')}</h2>}
         {saved.map((p) => (
           <div className="saved" key={p.name}>
             <button disabled={!!running} onClick={() => open(p)}>{p.name}</button>
-            <button aria-label={`Delete ${p.name}`} onClick={() => { setDeleted(saved); store(saved.filter((other) => other !== p)); }}>Delete</button>
+            <button aria-label={t('Delete {name}', { name: p.name })} onClick={() => { setDeleted(saved); store(saved.filter((other) => other !== p)); }}>{t('Delete')}</button>
           </div>
         ))}
-        {deleted && <button onClick={() => { store(deleted); setDeleted(null); }}>Undo delete</button>}
+        {deleted && <button onClick={() => { store(deleted); setDeleted(null); }}>{t('Undo delete')}</button>}
       </aside>
     </div>
   );
@@ -127,35 +128,35 @@ export function AutomatePanel() {
 function StepFields({ step, onChange }: { step: Step; onChange: (step: Step) => void }) {
   if (step.kind === 'output') {
     return (
-      <label className="num"><span>Switch output</span>
-        <select value={step.on ? 'on' : 'off'} onChange={(e) => onChange({ ...step, on: e.target.value === 'on' })}><option value="on">On</option><option value="off">Off</option></select>
+      <label className="num"><span>{t('Switch output')}</span>
+        <select value={step.on ? 'on' : 'off'} onChange={(e) => onChange({ ...step, on: e.target.value === 'on' })}><option value="on">{t('On')}</option><option value="off">{t('Off')}</option></select>
       </label>
     );
   }
   if (step.kind === 'set') {
     return (
       <>
-        <Num label="Voltage" unit="V" value={step.voltage} onChange={(v) => onChange({ ...step, voltage: v ?? NaN })} />
-        <Num label="Current limit" unit="A" value={step.current} onChange={(v) => onChange({ ...step, current: v ?? NaN })} />
-        <Num label="Time" unit="s" value={step.seconds} onChange={(v) => onChange({ ...step, seconds: v ?? NaN })} />
+        <Num label={t('Voltage')} unit="V" value={step.voltage} onChange={(v) => onChange({ ...step, voltage: v ?? NaN })} />
+        <Num label={t('Current limit')} unit="A" value={step.current} onChange={(v) => onChange({ ...step, current: v ?? NaN })} />
+        <Num label={t('Time')} unit="s" value={step.seconds} onChange={(v) => onChange({ ...step, seconds: v ?? NaN })} />
       </>
     );
   }
   const unit = step.quantity === 'voltage' ? 'V' : 'A';
   return (
     <>
-      <label className="num"><span>Change</span>
+      <label className="num"><span>{t('Change')}</span>
         <select value={step.quantity} onChange={(e) => onChange({ ...step, quantity: e.target.value as 'voltage' | 'current' })}>
-          <option value="voltage">Voltage</option><option value="current">Current limit</option>
+          <option value="voltage">{t('Voltage')}</option><option value="current">{t('Current limit')}</option>
         </select>
       </label>
-      <Num label="From" unit={unit} value={step.from} onChange={(v) => onChange({ ...step, from: v ?? NaN })} />
-      <Num label="To" unit={unit} value={step.to} onChange={(v) => onChange({ ...step, to: v ?? NaN })} />
+      <Num label={t('From')} unit={unit} value={step.from} onChange={(v) => onChange({ ...step, from: v ?? NaN })} />
+      <Num label={t('To')} unit={unit} value={step.to} onChange={(v) => onChange({ ...step, to: v ?? NaN })} />
       {step.kind === 'ramp'
-        ? <Num label="Time" unit="s" value={step.seconds} onChange={(v) => onChange({ ...step, seconds: v ?? NaN })} />
+        ? <Num label={t('Time')} unit="s" value={step.seconds} onChange={(v) => onChange({ ...step, seconds: v ?? NaN })} />
         : <>
-            <Num label="Step" unit={unit} value={step.step} onChange={(v) => onChange({ ...step, step: v ?? NaN })} />
-            <Num label="Time per step" unit="s" value={step.dwellSeconds} onChange={(v) => onChange({ ...step, dwellSeconds: v ?? NaN })} />
+            <Num label={t('Step')} unit={unit} value={step.step} onChange={(v) => onChange({ ...step, step: v ?? NaN })} />
+            <Num label={t('Time per step')} unit="s" value={step.dwellSeconds} onChange={(v) => onChange({ ...step, dwellSeconds: v ?? NaN })} />
           </>}
     </>
   );

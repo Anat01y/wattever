@@ -6,7 +6,8 @@ import {
 import { isTauri } from '@tauri-apps/api/core';
 import { chime } from './alerts';
 import { Draft, recoverDrafts, saveRecording } from './history';
-import { getGuard } from './preferences';
+import { N, languageReady, t, translateMessage } from './i18n';
+import { getGuard, keepPanel, saveKeepPanel } from './preferences';
 import { isAndroidApp, isDesktopApp } from './platform';
 import { startSharing, type Sharing } from './sharing';
 import { STARTER, loadPrograms } from './programs';
@@ -60,6 +61,9 @@ export const getApp = () => state;
 export const editProgram = (program: Program) => set({ program });
 export const editBattery = (battery: ChargeSettings) => set({ battery });
 
+// The example program is made before the language file arrives.
+void languageReady.then(() => { if (state.program === STARTER) set({ program: { ...STARTER, name: t('Voltage sweep') } }); });
+
 /** About 14 hours of live data at two samples a second. */
 export let live = new Recording(100_000);
 let recording: Recording | null = null;
@@ -72,13 +76,13 @@ let simulator: SimulatedSupply | null = null;
 export const usbSupport: 'native' | 'serial' | 'usb' | null = isTauri() ? 'native' :
   'serial' in navigator && !/Android/i.test(navigator.userAgent) ? 'serial' : 'usb' in navigator ? 'usb' : null;
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const message = (error: unknown) => translateMessage(error instanceof Error ? error.message : String(error));
 
 /** Runs a device action and shows any failure to the user. */
 export async function run(action: (device: Dps150) => Promise<unknown>): Promise<boolean> {
   if (!device) return false;
   if (state.job) {
-    set({ error: 'Stop the running program or charge before changing settings.' });
+    set({ error: t('Stop the running program or charge before changing settings.') });
     return false;
   }
   try {
@@ -122,6 +126,8 @@ async function connect(transport: Transport, simulated: boolean): Promise<void> 
   });
   try {
     await next.connect();
+    // A phone remote shares the computer's session, so the computer decides.
+    if (keepPanel() && !isRemote) await next.setPanelMode(true);
   } catch (error) {
     set({ error: message(error) });
   }
@@ -264,8 +270,8 @@ function startJob(name: string, first: Job, work: (device: Dps150, signal: Abort
 export const startProgram = (program: Program) =>
   startJob(program.name, { kind: 'program', program, step: 0, cycle: 0, elapsedSeconds: 0 }, async (target, signal) => {
     const outcome = await runProgram(target, program, signal, { onProgress: (p) => set({ job: { kind: 'program', program, ...p } }) });
-    if (outcome.reason === 'stopped') return `${program.name} stopped: ${outcome.detail}. The output is off.`;
-    return `${program.name} ${outcome.reason}. The output is off.`;
+    if (outcome.reason === 'stopped') return t('{name} stopped: {detail}. The output is off.', { name: program.name, detail: translateMessage(outcome.detail) });
+    return outcome.reason === 'finished' ? t('{name} finished. The output is off.', { name: program.name }) : t('{name} cancelled. The output is off.', { name: program.name });
   });
 
 export const startCharge = (plan: ChargePlan, settings: ChargeSettings) => {
@@ -277,15 +283,20 @@ export const startCharge = (plan: ChargePlan, settings: ChargeSettings) => {
     };
   }
   const job = { kind: 'charge', plan, settings, startedAt: Date.now(), startAh: state.device.snapshot?.ampHours ?? 0 } as const;
-  const name = `${CHEMISTRIES[settings.chemistry].label.replace(/ \(.*/, '')} ${settings.cells}S charge`;
+  const name = `${CHEMISTRIES[settings.chemistry].label.replace(/ \(.*/, '')} ${settings.cells}S, ${t('charging')}`;
   return startJob(name, { ...job, phase: 'checking' }, async (target, signal) => {
     const outcome = await runCharge(target, plan, signal, { onPhase: (phase) => set({ job: { ...job, phase } }) });
-    if (outcome.reason === 'limit') return `Charging stopped: ${outcome.detail}. The output is off.`;
-    return outcome.reason === 'full' ? 'The battery is full. The output is off.' : 'Charging stopped. The output is off.';
+    if (outcome.reason === 'limit') return t('Charging stopped: {detail}. The output is off.', { detail: translateMessage(outcome.detail) });
+    return outcome.reason === 'full' ? t('The battery is full. The output is off.') : t('Charging stopped. The output is off.');
   });
 };
 /** Applies new safe limits to the connected supply at once. */
 export const applyGuard = () => { if (device) device.guard = getGuard(); };
+/** Remembers whether the supply's own buttons should keep working, and applies it at once when connected. */
+export async function setKeepPanel(on: boolean): Promise<void> {
+  if (device?.state.status === 'connected' && !await run((d) => d.setPanelMode(on))) return;
+  saveKeepPanel(on);
+}
 export const turnOff = () => (state.job ? Promise.resolve(cancelJob()) : run((d) => d.setOutput(false)));
 export const dismissError = () => set({ error: null });
 export const closeDialog = () => set({ dialog: null });
@@ -298,14 +309,14 @@ export function startRecording(name: string | null = null): void {
   set({ recordingSince: Date.now() });
 }
 
-const SAVED = 'Recording saved. Open it under Recordings.';
+const SAVED = N('Recording saved. Open it under Recordings.');
 type Finished = { recording: Recording; name: string; draft: Draft | null };
 let unsaved: Finished[] = [];
 
 /** Stops and saves. Anything that cannot be saved is kept, and tried again on the next call. */
 export async function stopRecording(): Promise<void> {
   if (recording) {
-    const finished = { recording, draft, name: `${state.simulated ? 'Simulated: ' : ''}${recordingName ?? 'Recording'} ${new Date(recording.time[0] ?? Date.now()).toLocaleString()}` };
+    const finished = { recording, draft, name: `${state.simulated ? `${t('Simulated')}: ` : ''}${recordingName ?? t('Recording')} ${new Date(recording.time[0] ?? Date.now()).toLocaleString()}` };
     if (recording.length > 1) unsaved.push(finished);
     else void draft?.discard().catch(() => undefined);
     recording = draft = null;
@@ -317,12 +328,13 @@ export async function stopRecording(): Promise<void> {
     try {
       await saveRecording(item.name, item.recording);
       await item.draft?.discard().catch(() => undefined);
-      set({ historyVersion: state.historyVersion + 1, notice: state.notice ?? SAVED });
+      set({ historyVersion: state.historyVersion + 1, notice: state.notice ?? t(SAVED) });
+      const shown = t(SAVED);
       // Good news should not cover the figures for long. How a job ended stays until dismissed.
-      setTimeout(() => { if (state.notice === SAVED) set({ notice: null }); }, 6000);
+      setTimeout(() => { if (state.notice === shown) set({ notice: null }); }, 6000);
     } catch (error) {
       unsaved.push(item);
-      set({ error: `The recording could not be saved: ${message(error)}. It is kept while the app is open.` });
+      set({ error: t('The recording could not be saved: {detail}. It is kept while the app is open.', { detail: message(error) }) });
     }
   }
   set({ unsaved: unsaved.length });
@@ -343,6 +355,6 @@ window.addEventListener('beforeunload', (event) => {
 
 if (!isRemote) {
   void recoverDrafts().then((count) => {
-    if (count) set({ historyVersion: state.historyVersion + 1, notice: 'An unfinished recording was recovered. Open it under Recordings.' });
+    if (count) set({ historyVersion: state.historyVersion + 1, notice: t('An unfinished recording was recovered. Open it under Recordings.') });
   }).catch(() => undefined);
 }

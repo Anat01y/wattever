@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { Recording, type RecordingSummary } from '@wattever/core';
 
 type Stored = RecordingSummary & { data: ReturnType<Recording['toJSON']> };
@@ -137,7 +138,7 @@ export async function recoverDrafts(): Promise<number> {
     }
     if (Date.now() - (recording.time.at(-1) ?? 0) < 60_000) continue;
     if (recording.length > 1) {
-      await saveRecording(`Recovered ${new Date(recording.time[0]!).toLocaleString()}`, recording);
+      await saveRecording(`${t('Recovered')} ${new Date(recording.time[0]!).toLocaleString()}`, recording);
       recovered++;
     }
     await removeDraft(draft);

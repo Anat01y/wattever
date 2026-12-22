@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { CHEMISTRIES, planCharge, type ChargePlan, type ChargeSettings, type Chemistry } from '@wattever/core';
 import { Num } from './AutomatePanel';
 import { charge, elapsed } from './format';
+import { N, t, translateMessage } from './i18n';
 import { cancelJob, editBattery, startCharge, useApp } from './store';
+
+const TYPES: Record<Chemistry, string> = {
+  'li-ion': N('Li-ion / LiPo (4.20 V)'), 'li-ion-hv': N('Li-ion HV (4.35 V)'), lifepo4: N('LiFePO4 (3.65 V)'), 'lead-acid': N('Lead-acid (2.40 V)'), nimh: N('NiMH (slow, timed)'),
+};
+const PHASES = { checking: N('Checking the battery'), charging: N('Charging at constant current'), 'topping up': N('Topping up at constant voltage') };
 
 export function BatteryPanel({ onInfo }: { onInfo: () => void }) {
   const { job, device, simulated, battery } = useApp();
@@ -16,57 +22,57 @@ export function BatteryPanel({ onInfo }: { onInfo: () => void }) {
 
   let plan: ChargePlan | null = null;
   let problem: string | null = null;
-  try { plan = running?.plan ?? planCharge(settings, connected ? s.maxVoltage : 30); } catch (error) { problem = (error as Error).message; }
+  try { plan = running?.plan ?? planCharge(settings, connected ? s.maxVoltage : 30); } catch (error) { problem = translateMessage((error as Error).message); }
 
   return (
     <div className="battery">
       <section className="stack">
-        <h2>Battery</h2>
+        <h2>{t('Battery')}</h2>
         <fieldset disabled={!!running}>
-          <label className="num"><span>Type</span>
+          <label className="num"><span>{t('Type')}</span>
             <select value={settings.chemistry} onChange={(e) => change({ chemistry: e.target.value as Chemistry })}>
-              {Object.entries(CHEMISTRIES).map(([key, c]) => <option key={key} value={key}>{c.label}</option>)}
+              {(Object.keys(CHEMISTRIES) as Chemistry[]).map((key) => <option key={key} value={key}>{t(TYPES[key])}</option>)}
             </select>
           </label>
-          <Num label="Cells in series" value={settings.cells} onChange={(v) => change({ cells: v ?? NaN })} />
-          <Num label="Capacity" unit="Ah" value={settings.capacityAh} onChange={(v) => change({ capacityAh: v ?? NaN })} />
-          <Num label="Charge current" unit="A" value={settings.chargeAmps} onChange={(v) => change({ chargeAmps: v ?? NaN })} />
+          <Num label={t('Cells in series')} value={settings.cells} onChange={(v) => change({ cells: v ?? NaN })} />
+          <Num label={t('Capacity')} unit="Ah" value={settings.capacityAh} onChange={(v) => change({ capacityAh: v ?? NaN })} />
+          <Num label={t('Charge current')} unit="A" value={settings.chargeAmps} onChange={(v) => change({ chargeAmps: v ?? NaN })} />
         </fieldset>
         {problem && <p className="hint" role="status">{problem}</p>}
       </section>
       <section className="stack">
-        <h2>Charge plan</h2>
+        <h2>{t('Charge plan')}</h2>
         {plan && (
           <dl>
-            <div><dt>Charge voltage</dt><dd>{plan.voltage.toFixed(2)} V</dd></div>
-            <div><dt>Charge current</dt><dd>{plan.current.toFixed(2)} A</dd></div>
-            <div><dt>Full when current falls to</dt><dd>{plan.cutoffAmps === null ? 'Not used, stops on time' : `${(plan.cutoffAmps * 1000).toFixed(0)} mA`}</dd></div>
-            <div><dt>Time limit</dt><dd>{(plan.maxSeconds / 3600).toFixed(1)} h</dd></div>
-            <div><dt>Capacity limit</dt><dd>{plan.maxAmpHours.toFixed(2)} Ah</dd></div>
-            <div><dt>Won’t start below</dt><dd>{plan.minPackVolts.toFixed(2)} V</dd></div>
+            <div><dt>{t('Charge voltage')}</dt><dd><bdi>{plan.voltage.toFixed(2)} V</bdi></dd></div>
+            <div><dt>{t('Charge current')}</dt><dd><bdi>{plan.current.toFixed(2)} A</bdi></dd></div>
+            <div><dt>{t('Full when current falls to')}</dt><dd><bdi>{plan.cutoffAmps === null ? t('Not used, stops on time') : `${(plan.cutoffAmps * 1000).toFixed(0)} mA`}</bdi></dd></div>
+            <div><dt>{t('Time limit')}</dt><dd><bdi>{(plan.maxSeconds / 3600).toFixed(1)} h</bdi></dd></div>
+            <div><dt>{t('Capacity limit')}</dt><dd><bdi>{plan.maxAmpHours.toFixed(2)} Ah</bdi></dd></div>
+            <div><dt>{t('Won’t start below')}</dt><dd><bdi>{plan.minPackVolts.toFixed(2)} V</bdi></dd></div>
           </dl>
         )}
         <div className="warning">
-          <p><strong>A battery can damage the supply.</strong> If input power is lost, the battery can feed back into the supply and its USB-C charger. FNIRSI recommends a Schottky diode on the output. Disconnect the battery before you unplug the supply.</p>
-          <button onClick={onInfo}>Read the details</button>
+          <p><strong>{t('A battery can damage the supply.')}</strong> {t('If input power is lost, the battery can feed back into the supply and its USB-C charger. FNIRSI recommends a Schottky diode on the output. Disconnect the battery before you unplug the supply.')}</p>
+          <button onClick={onInfo}>{t('Read the details')}</button>
         </div>
         <div className="warning">
-          <p><strong>Stay with a charging battery.</strong> This app can’t see cell temperature or balance cells. Keep it open and in front: if it closes, is suspended or the cable is pulled, the supply keeps charging with no cutoff. Use packs with a protection circuit.</p>
+          <p><strong>{t('Stay with a charging battery.')}</strong> {t('This app can’t see cell temperature or balance cells. Keep it open and in front: if it closes, is suspended or the cable is pulled, the supply keeps charging with no cutoff. Use packs with a protection circuit.')}</p>
         </div>
         {running ? (
           <>
-            <p>{{ checking: 'Checking the battery', charging: 'Charging at constant current', 'topping up': 'Topping up at constant voltage' }[running.phase]}: {s?.voltage.toFixed(3)} V, {s?.current.toFixed(3)} A</p>
-            <p>{elapsed(Date.now() - running.startedAt)} so far, {charge(Math.max(0, (s?.ampHours ?? 0) - running.startAh))} delivered</p>
-            <p className="sr-only" role="status">{running.phase}</p>
-            <button className="danger big" onClick={cancelJob}>Stop charging</button>
+            <p>{t(PHASES[running.phase])}: <span dir="ltr">{s?.voltage.toFixed(3)} V, {s?.current.toFixed(3)} A</span></p>
+            <p>{t('{time} so far, {charge} delivered', { time: elapsed(Date.now() - running.startedAt), charge: charge(Math.max(0, (s?.ampHours ?? 0) - running.startAh)) })}</p>
+            <p className="sr-only" role="status">{t(PHASES[running.phase])}</p>
+            <button className="danger big" onClick={cancelJob}>{t('Stop charging')}</button>
           </>
         ) : (
           <>
-            <label className="check"><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> The type, cell count and polarity are correct</label>
+            <label className="check"><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> {t('The type, cell count and polarity are correct')}</label>
             <button className="primary big" disabled={!connected || !plan || !confirmed || !!job} onClick={() => plan && void startCharge(plan, settings)}>
-              {simulated ? 'Charge a simulated battery' : 'Start charging'}
+              {simulated ? t('Charge a simulated battery') : t('Start charging')}
             </button>
-            {!connected && <p className="note">Connect a supply or the simulator on the Control tab first.</p>}
+            {!connected && <p className="note">{t('Connect a supply or the simulator on the Control tab first.')}</p>}
           </>
         )}
       </section>

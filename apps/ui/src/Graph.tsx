@@ -2,19 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import uPlot from 'uplot';
 import { MAX_GAP_MS, type Channel, type Recording } from '@wattever/core';
 import { charge, clock, clockMinutes, duration, elapsed, energy } from './format';
+import { N, t, useLanguage } from './i18n';
 import { useIsDark } from './theme';
 
 /** Dashes tell the lines apart without colour. */
 const CHANNELS: { key: Channel; label: string; unit: string; dash: number[] }[] = [
-  { key: 'voltage', label: 'Voltage', unit: 'V', dash: [] },
-  { key: 'current', label: 'Current', unit: 'A', dash: [10, 4] },
-  { key: 'power', label: 'Power', unit: 'W', dash: [2, 4] },
+  { key: 'voltage', label: N('Voltage'), unit: 'V', dash: [] },
+  { key: 'current', label: N('Current'), unit: 'A', dash: [10, 4] },
+  { key: 'power', label: N('Power'), unit: 'W', dash: [2, 4] },
 ];
 const WINDOWS = [
-  { label: '1 min', seconds: 60 },
-  { label: '10 min', seconds: 600 },
-  { label: '1 h', seconds: 3600 },
-  { label: 'All', seconds: 0 },
+  { label: N('1 min'), seconds: 60 },
+  { label: N('10 min'), seconds: 600 },
+  { label: N('1 h'), seconds: 3600 },
+  { label: N('All'), seconds: 0 },
 ];
 
 /** Steps people count time in, from a tenth of a second to a day. */
@@ -41,6 +42,7 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
   const [hidden, setHidden] = useState<ReadonlySet<Channel>>(new Set());
 
   const dark = useIsDark();
+  const language = useLanguage();
   const [narrow, setNarrow] = useState(false);
   const [measuring, setMeasuring] = useState(false);
   /** Cursor times in milliseconds. */
@@ -82,9 +84,9 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
         axis('power', 'W', { side: 1 }),
       ],
       series: [
-        { label: 'Time', value: (_u, t) => (t == null ? '' : isLive ? clock(t * 1000, 1) : `${elapsed(t * 1000, 1)} (${clock(t * 1000 + latest.current.base, 1)})`) },
+        { label: t('Time'), value: (_u, t) => (t == null ? '' : isLive ? clock(t * 1000, 1) : `${elapsed(t * 1000, 1)} (${clock(t * 1000 + latest.current.base, 1)})`) },
         ...CHANNELS.map(({ key, label, unit, dash }): uPlot.Series => ({
-          label, scale: key, stroke: color(`--${key}`), width: 2, dash, points: { size: 6, space: 14 }, // Real readings appear as dots once there is room.
+          label: t(label), scale: key, stroke: color(`--${key}`), width: 2, dash, points: { size: 6, space: 14 }, // Real readings appear as dots once there is room.
           value: (_u, v) => (v == null ? '' : `${v.toFixed(3)} ${unit}`),
         })),
       ],
@@ -150,7 +152,7 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
       chart.destroy();
       plot.current = null;
     };
-  }, [dark, isLive]);
+  }, [dark, isLive, language]);
 
   useEffect(() => {
     const chart = plot.current;
@@ -167,7 +169,7 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
     const { width, height } = chart;
     chart.setSize({ width: width - 1, height });
     chart.setSize({ width, height });
-  }, [hidden, dark, narrow]);
+  }, [hidden, dark, narrow, language]);
 
   const newest = ((recording.time.at(-1) ?? Date.now()) - base) / 1000;
   const oldest = ((recording.time[0] ?? Date.now()) - base) / 1000;
@@ -179,23 +181,23 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
     // Resetting scales here is what makes the vertical axes fit data that is only set once.
     chart.setData(columns(recording, base));
     chart.setScale('x', { min: from, max: to });
-  }, [recording, tick, from, to, dark, hidden, marks, base]);
+  }, [recording, tick, from, to, dark, hidden, marks, base, language]);
 
   const range = [from * 1000 + base, to * 1000 + base] as const;
   const { count, intervalMs } = recording.density(...range);
 
   return (
-    <section className="graph" aria-label="Graph">
+    <section className="graph" aria-label={t('Graph')}>
       <div className="toolbar">
-        <div className="segments" role="group" aria-label="Time range">
+        <div className="segments" role="group" aria-label={t('Time range')}>
           {WINDOWS.map((w) => (
             <button key={w.label} aria-pressed={!zoom && seconds === w.seconds} onClick={() => { setZoom(null); setSeconds(w.seconds); }}>
-              {w.label}
+              {t(w.label)}
             </button>
           ))}
         </div>
-        {zoom && <button onClick={() => setZoom(null)}>{isLive ? 'Back to live' : 'Reset zoom'}</button>}
-        <button aria-pressed={measuring} onClick={() => { setMeasuring(!measuring); setMarks([]); }}>Measure</button>
+        {zoom && <button onClick={() => setZoom(null)}>{isLive ? t('Back to live') : t('Reset zoom')}</button>}
+        <button aria-pressed={measuring} onClick={() => { setMeasuring(!measuring); setMarks([]); }}>{t('Measure')}</button>
         <div className="toggles">
           {CHANNELS.map(({ key, label, dash }) => (
             <label key={key} className={key}>
@@ -204,32 +206,32 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
                 if (!next.delete(key)) next.add(key);
                 setHidden(next);
               }} />
-              {label} <svg className="dash" viewBox="0 0 26 4" aria-hidden="true"><path d="M0 2h26" strokeDasharray={dash.join(' ')} /></svg>
+              {t(label)} <svg className="dash" viewBox="0 0 26 4" aria-hidden="true"><path d="M0 2h26" strokeDasharray={dash.join(' ')} /></svg>
             </label>
           ))}
         </div>
       </div>
-      <div className="plot" ref={host} role="img" aria-label="Graph of voltage, current and power. The table below has the figures." />
+      <div className="plot" ref={host} dir="ltr" role="img" aria-label={t('Graph of voltage, current and power. The table below has the figures.')} />
       {measuring && <Measurement recording={recording} marks={marks} />}
       <table className="stats">
-        <thead><tr><th scope="col">{zoom ? 'Zoomed range' : 'Visible range'}</th><th scope="col">Min</th><th scope="col">Average</th><th scope="col">Max</th></tr></thead>
+        <thead><tr><th scope="col">{zoom ? t('Zoomed range') : t('Visible range')}</th><th scope="col">{t('Min')}</th><th scope="col">{t('Average')}</th><th scope="col">{t('Max')}</th></tr></thead>
         <tbody>
           {CHANNELS.map(({ key, label, unit }) => {
             const s = recording.stats(key, ...range);
             const show = (v?: number) => (v === undefined ? '–' : `${v.toFixed(3)} ${unit}`);
-            return <tr key={key} className={key}><th scope="row">{label}</th><td>{show(s?.min)}</td><td>{show(s?.mean)}</td><td>{show(s?.max)}</td></tr>;
+            return <tr key={key} className={key}><th scope="row">{t(label)}</th>{[s?.min, s?.mean, s?.max].map((v, i) => <td key={i}><bdi>{show(v)}</bdi></td>)}</tr>;
           })}
         </tbody>
       </table>
       {intervalMs !== null && (
-        <p className="note">{count} readings, one about every {(intervalMs / 1000).toFixed(1)} s. A shorter spike can be missed or look lower than it was.</p>
+        <p className="note">{t('Readings: {count}, one about every {interval}. A shorter spike can be missed or look lower than it was.', { count, interval: `${(intervalMs / 1000).toFixed(1)} s` })}</p>
       )}
     </section>
   );
 }
 
 function Measurement({ recording, marks }: { recording: Recording; marks: number[] }) {
-  if (marks.length < 2) return <p className="note" role="status">Click the graph to place cursor {marks.length ? 'B' : 'A'}.</p>;
+  if (marks.length < 2) return <p className="note" role="status">{t('Click the graph to place cursor {cursor}.', { cursor: marks.length ? 'B' : 'A' })}</p>;
   const [a, b] = marks.map((mark) => recording.indexAt(mark)) as [number, number];
   if (a < 0) return null;
   const part = recording.slice(recording.time[a]!, recording.time[b]!);
@@ -240,12 +242,12 @@ function Measurement({ recording, marks }: { recording: Recording; marks: number
   };
   return (
     <dl className="measurement" role="status">
-      <div><dt>A to B</dt><dd>{duration(recording.time[b]! - recording.time[a]!)}</dd></div>
-      <div><dt>Voltage change</dt><dd>{change('voltage')} V</dd></div>
-      <div><dt>Current change</dt><dd>{change('current')} A</dd></div>
-      <div><dt>Average current</dt><dd>{mean.toFixed(3)} A</dd></div>
-      <div><dt>Charge</dt><dd>{charge(part.ampHours)}</dd></div>
-      <div><dt>Energy</dt><dd>{energy(part.wattHours)}</dd></div>
+      <div><dt>{t('A to B')}</dt><dd><bdi>{duration(recording.time[b]! - recording.time[a]!)}</bdi></dd></div>
+      <div><dt>{t('Voltage change')}</dt><dd><bdi>{change('voltage')} V</bdi></dd></div>
+      <div><dt>{t('Current change')}</dt><dd><bdi>{change('current')} A</bdi></dd></div>
+      <div><dt>{t('Average current')}</dt><dd><bdi>{mean.toFixed(3)} A</bdi></dd></div>
+      <div><dt>{t('Charge')}</dt><dd><bdi>{charge(part.ampHours)}</bdi></dd></div>
+      <div><dt>{t('Energy')}</dt><dd><bdi>{energy(part.wattHours)}</bdi></dd></div>
     </dl>
   );
 }

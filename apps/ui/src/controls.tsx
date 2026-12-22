@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { t } from './i18n';
 
 interface NumberFieldProps {
   label: string;
@@ -38,7 +39,7 @@ export function NumberField({ label, unit, value, min, max, step, digits = 2, di
   return (
     <form className="field" onSubmit={(e) => { e.preventDefault(); void commit(); }}>
       <label htmlFor={id}>{label}</label>
-      <div className="entry">
+      <div className="entry" dir="ltr">
         <input
           ref={input} id={id} inputMode="decimal" autoComplete="off" disabled={disabled} aria-invalid={invalid}
           aria-describedby={draft !== null ? `${id}-hint` : undefined}
@@ -46,7 +47,8 @@ export function NumberField({ label, unit, value, min, max, step, digits = 2, di
           onFocus={(e) => e.target.select()}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') { setDraft(null); e.currentTarget.blur(); }
+            // An unsent edit is cancelled first. Without one, Esc reaches the app and turns the output off.
+            if (e.key === 'Escape') { if (draft !== null) e.stopPropagation(); setDraft(null); e.currentTarget.blur(); }
             if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
             e.preventDefault();
             const base = draft === null || invalid ? value : parsed;
@@ -55,10 +57,10 @@ export function NumberField({ label, unit, value, min, max, step, digits = 2, di
           }}
         />
         <span className="unit">{unit}</span>
-        <button type="submit" disabled={disabled || draft === null || invalid || busy}>Set</button>
+        <button type="submit" disabled={disabled || draft === null || invalid || busy}>{t('Set')}</button>
       </div>
-      {invalid ? <p id={`${id}-hint`} className="hint">Enter {min} to {max} {unit}</p>
-        : draft !== null && !busy && <p id={`${id}-hint`} className="note">Not set yet. Now {value.toFixed(digits)} {unit}</p>}
+      {invalid ? <p id={`${id}-hint`} className="hint">{t('Enter {min} to {max}', { min, max: `${max} ${unit}`.trim() })}</p>
+        : draft !== null && !busy && <p id={`${id}-hint`} className="note">{t('Not set yet. Now {value}', { value: `${value.toFixed(digits)} ${unit}`.trim() })}</p>}
     </form>
   );
 }

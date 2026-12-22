@@ -136,3 +136,35 @@ it('the theme can be chosen before connecting, and Settings shows the same choic
   await click('Dark'); expect([pressed(), document.documentElement.dataset.theme]).toEqual(['Dark', 'dark']);
   await click('Settings'); expect(pressed()).toBe('Dark'); await click('System'); expect(document.documentElement.dataset.theme).toBe('system');
 }, 15000);
+
+const esc = (target: EventTarget) => act2!(async () => { target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await wait(400); });
+it('Esc turns the output off from every screen, but first cancels an unsent edit', async () => {
+  await start(true);
+  const on = () => act2!(async () => { await S.toggleOutput(); });
+  await on(); await click('Settings'); await esc(document.body); expect(sup().output).toBe(false);
+  await click('Control'); await on();
+  const field = document.getElementById('set-voltage') as HTMLInputElement;
+  await type(field, '7'); await esc(field); expect(sup().output).toBe(true);
+  expect(field.value).not.toBe('7');
+  await esc(field); expect(sup().output).toBe(false);
+  await esc(document.body); expect(sup().output).toBe(false); // It never turns anything on.
+}, 15000);
+
+it('Esc stops a running program', async () => {
+  await start(true); await act2!(async () => { void S.startProgram(hold); while (!sup().output) await wait(5); });
+  await esc(document.body); await act2!(() => wait(600));
+  expect([S.getApp().job, sup().output]).toEqual([null, false]);
+}, 15000);
+
+it('O works on a keyboard with another alphabet', async () => {
+  await start(true);
+  await act2!(async () => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'щ', code: 'KeyO', bubbles: true })); await wait(400); });
+  expect(sup().output).toBe(true);
+}, 15000);
+
+it('the front panel setting is remembered and used on the next connection', async () => {
+  await start(true); expect(S.getApp().device.panelMode).toBe(false);
+  await act2!(async () => { await S.setKeepPanel(true); }); expect(S.getApp().device.panelMode).toBe(true);
+  await act2!(async () => { await S.disconnect(true); await S.connectSimulator(); });
+  expect([S.getApp().device.panelMode, localStorage.getItem('wattever.keepPanel')]).toEqual([true, 'true']);
+}, 15000);

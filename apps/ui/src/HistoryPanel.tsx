@@ -4,6 +4,7 @@ import { Recording, type RecordingSummary } from '@wattever/core';
 import { deleteRecording, listRecordings, loadRecording, renameRecording, saveRecording } from './history';
 import { charge, duration, energy } from './format';
 import { Graph } from './Graph';
+import { t } from './i18n';
 import { XyPlot } from './XyPlot';
 import { showError, useApp } from './store';
 
@@ -70,12 +71,12 @@ export function HistoryPanel() {
     return (
       <div className="history">
         <div className="toolbar">
-          <button onClick={() => setOpened(null)}>Back to recordings</button>
-          <button aria-pressed={xy} onClick={() => setXy(!xy)}>Current against voltage</button>
-          <button onClick={() => exportRecording(item.name, recording, 'csv')}>Export CSV</button>
-          <button onClick={() => exportRecording(item.name, recording, 'json')}>Export JSON</button>
+          <button onClick={() => setOpened(null)}>{t('Back to recordings')}</button>
+          <button aria-pressed={xy} onClick={() => setXy(!xy)}>{t('Current against voltage')}</button>
+          <button onClick={() => exportRecording(item.name, recording, 'csv')}>{t('Export CSV')}</button>
+          <button onClick={() => exportRecording(item.name, recording, 'json')}>{t('Export JSON')}</button>
         </div>
-        <input className="title" aria-label="Recording name" defaultValue={item.name} maxLength={100} onBlur={(e) => {
+        <input className="title" aria-label={t('Recording name')} defaultValue={item.name} maxLength={100} onBlur={(e) => {
           const name = e.target.value.trim();
           if (!name) e.target.value = item.name;
           else if (name !== item.name) renameRecording(item.id, name).then(() => { setOpened({ recording, item: { ...item, name } }); return reload(); }).catch(showError);
@@ -84,27 +85,27 @@ export function HistoryPanel() {
       </div>
     );
   }
-  if (!items) return <p className="empty">Loading recordings…</p>;
+  if (!items) return <p className="empty">{t('Loading recordings…')}</p>;
   if (!items.length) return (
     <div className="empty">
-      <p>No recordings yet. Press Record on the Control tab to capture one.</p>
-      <button onClick={() => void importFile()}>Import a recording</button>
+      <p>{t('No recordings yet. Press Record on the Control tab to capture one.')}</p>
+      <button onClick={() => void importFile()}>{t('Import a recording')}</button>
     </div>
   );
   return (
     <>
-    <div className="toolbar"><button onClick={() => void importFile()}>Import a recording</button></div>
+    <div className="toolbar"><button onClick={() => void importFile()}>{t('Import a recording')}</button></div>
     <ul className="history">
       {items.map((item) => (
         <li key={item.id}>
           <div>
-            <strong>{item.name}</strong>
-            <span>{duration(item.durationMs)} · {item.samples} readings · {charge(item.ampHours)} · {energy(item.wattHours)}</span>
+            <strong dir="auto">{item.name}</strong>
+            <span>{[duration(item.durationMs), t('Readings: {count}', { count: item.samples }), charge(item.ampHours), energy(item.wattHours)].map((part, i) => <bdi key={i}>{i ? ' · ' : ''}{part}</bdi>)}</span>
           </div>
-          <button onClick={() => loadRecording(item.id).then((recording) => setOpened({ item, recording }), showError)}>Open</button>
+          <button onClick={() => loadRecording(item.id).then((recording) => setOpened({ item, recording }), showError)}>{t('Open')}</button>
           {deleting === item.id
-            ? <button className="danger" onClick={() => deleteRecording(item.id).then(reload, showError)}>Confirm delete</button>
-            : <button onClick={() => setDeleting(item.id)}>Delete</button>}
+            ? <button className="danger" onClick={() => deleteRecording(item.id).then(reload, showError)}>{t('Confirm delete')}</button>
+            : <button onClick={() => setDeleting(item.id)}>{t('Delete')}</button>}
         </li>
       ))}
     </ul>

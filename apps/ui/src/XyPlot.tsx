@@ -1,4 +1,5 @@
 import type { Recording } from '@wattever/core';
+import { t } from './i18n';
 
 const W = 900, H = 460, LEFT = 64, BOTTOM = 44, TOP = 12, RIGHT = 16;
 const MAX_POINTS = 4000;
@@ -24,7 +25,7 @@ export function XyPlot({ recording }: { recording: Recording }) {
   const dots: string[] = [];
   for (let i = 0; i < recording.length; i += every) dots.push(`M${x(recording.voltage[i]!).toFixed(1)} ${y(recording.current[i]!).toFixed(1)}h0`);
   return (
-    <svg className="xy" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Current against voltage">
+    <svg className="xy" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('Current against voltage')}>
       {ticks(maxV).map((v) => <g key={v}><path d={`M${x(v)} ${TOP}V${H - BOTTOM}`} /><text x={x(v)} y={H - BOTTOM + 20} textAnchor="middle">{v} V</text></g>)}
       {ticks(maxI).map((i) => <g key={i}><path d={`M${LEFT} ${y(i)}H${W - RIGHT}`} /><text x={LEFT - 8} y={y(i) + 4} textAnchor="end">{i} A</text></g>)}
       <path className="dots" d={dots.join('')} />

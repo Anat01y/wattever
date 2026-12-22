@@ -14,6 +14,7 @@ Unofficial open-source software. Not affiliated with or endorsed by FNIRSI.
 - **Automate:** holds, ramps, sweeps and loops with stop conditions, saved and shared as files
 - **Charge:** Li-ion, LiFePO4, lead-acid and NiMH, with checks before and limits during the charge
 - **Protect:** safe limits for your project, alarms for trips and lost connections, and a bench view readable from across the room
+- **Languages:** 31, including Arabic, Persian and Hebrew from right to left. It follows your device, or choose one on the first screen or in Settings
 - **Command line:** status, setpoints, output, protections, presets, programs and CSV logging
 
 ## Where it runs
@@ -26,9 +27,12 @@ Unofficial open-source software. Not affiliated with or endorsed by FNIRSI.
 
 Use the supply's **micro-USB** port for data. Its USB-C port only supplies power.
 
+**The supply's own buttons and knob are locked while WattEver is connected.** To keep them working, turn on "Keep the front panel usable while connected" in Settings; readings then arrive every 2 seconds.
+
 The Mac app is not notarized, so macOS warns the first time: open System Settings, Privacy & Security, and choose Open Anyway. On Linux, your user needs access to serial ports, usually through the `dialout` group.
 
 ## Safety
+- Press **Esc** on any screen to turn the output off. If a dialog or a half-typed value is open, the first press closes that.
 - **A battery on the output can damage the supply and its charger.** DPS-150 users report that when input power was lost, a connected battery fed back into the supply and its USB-C charger. FNIRSI recommends a Schottky diode at the output when charging batteries, for both models. Disconnect the battery before you unplug the supply. The app's Safety page has the details and sources.
 - The supply **keeps its output on** if the app closes, the computer sleeps or the cable is pulled. No app can switch it off then, so do not leave a risky load or a charging battery unattended.
 - Clearing a protection trip and turning the output on are one command on this supply. WattEver asks first and never repeats it.
@@ -48,6 +52,8 @@ npm run tauri --workspace apps/ui -- dev         # desktop app
 npm start --workspace packages/cli -- status     # command line, or add --sim
 ```
 Protocol, simulator, automation and charging logic are in `packages/core` and have no platform code. See [PLAN.md](PLAN.md) for the design.
+
+Translations are in `apps/ui/src/locales`, one file per language, keyed by the English text. They were made with AI and not yet checked by native speakers, so corrections are welcome, above all to the safety texts. To add a language, add its file and list it in `apps/ui/src/i18n.ts`; the tests report anything missing.
 
 The protocol comes from community reverse engineering, notably [cho45/fnirsi-dps-150](https://github.com/cho45/fnirsi-dps-150) and [mmgalushka/dps150](https://github.com/mmgalushka/dps150). WattEver is an independent implementation.
 
