@@ -23,7 +23,7 @@
  "Connecting a battery?": "Vil du tilslutte et batteri?",
  "It can feed power back and damage the supply and its charger.": "Det kan sende strøm tilbage og beskadige strømforsyningen og dens oplader.",
  "Read this first": "Læs dette først",
- "Dismiss": "Luk",
+ "Hide": "Luk",
  "A phone wants to control the supply.": "En telefon vil styre strømforsyningen.",
  "Its address is {address}. Only allow it if it is yours.": "Dens adresse er {address}. Tillad det kun, hvis det er din telefon.",
  "Refuse": "Afvis",

@@ -23,7 +23,7 @@
  "Connecting a battery?": "Pil mi bağlıyorsunuz?",
  "It can feed power back and damage the supply and its charger.": "Pil geriye güç verip güç kaynağına ve şarj cihazına zarar verebilir.",
  "Read this first": "Önce bunu okuyun",
- "Dismiss": "Kapat",
+ "Hide": "Kapat",
  "A phone wants to control the supply.": "Bir telefon güç kaynağını kontrol etmek istiyor.",
  "Its address is {address}. Only allow it if it is yours.": "Adresi: {address}. Yalnızca sizin telefonunuzsa izin verin.",
  "Refuse": "Reddet",

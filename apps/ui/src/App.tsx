@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { LIMITS, type Guard, type Protections, type Snapshot } from '@wattever/core';
 import { AutomatePanel } from './AutomatePanel';
 import { BatteryPanel } from './BatteryPanel';
-import { Dialog, NumberField } from './controls';
+import { Dialog, Hideable, NumberField } from './controls';
 import { Graph } from './Graph';
 import { InfoPanel } from './InfoPanel';
 import { getGuard, isBatteryNoteRead, keepPanel, markBatteryNoteRead, setGuard, setSound, soundOn } from './preferences';
@@ -15,7 +15,7 @@ import { isDesktopApp } from './platform';
 import { isRemote } from './transports/remote';
 import { HistoryPanel, exportRecording } from './HistoryPanel';
 import {
-  applyGuard, clearGraph, closeDialog, connectRemote, connectSimulator, connectUsb, disconnect, dismissError, dismissNotice, getUnsaved, live, requestDisconnect, run,
+  applyGuard, clearGraph, closeDialog, connectRemote, connectSimulator, connectUsb, disconnect, dismissError, dismissLost, dismissNotice, getUnsaved, live, requestDisconnect, run,
   setKeepPanel, setSimulatedLoad, showError, startRecording, stopRecording, toggleOutput, turnOff, usbSupport, useApp,
 } from './store';
 
@@ -103,13 +103,14 @@ export function App() {
       {lostReason && status === 'disconnected' && (
         <div className="banner danger" role="alert">
           <p><strong>{t('Connection lost')}.</strong> {translateMessage(lostReason)}. {snapshot && !snapshot.output ? t('The output was off.') : t('The output may still be on. Check the supply.')} {t('If a battery is connected, disconnect it before you unplug the supply.')}</p>
+          <button onClick={dismissLost}>{t('Hide')}</button>
         </div>
       )}
       {connected && !noteRead && !app.simulated && (
         <div className="banner" role="status">
           <p><strong>{t('Connecting a battery?')}</strong> {t('It can feed power back and damage the supply and its charger.')}</p>
           <button className="primary" onClick={() => { readNote(); setTab('info'); }}>{t('Read this first')}</button>
-          <button onClick={readNote}>{t('Dismiss')}</button>
+          <button onClick={readNote}>{t('Hide')}</button>
         </div>
       )}
       {connected && <Strip s={snapshot} compactOnly={tab === 'control'} />}
@@ -129,10 +130,10 @@ export function App() {
             <p>{app.error}</p>
             {app.unsaved > 0 && <button onClick={() => { dismissError(); void stopRecording(); }}>{t('Try again')}</button>}
             {app.unsaved > 0 && <button onClick={() => { for (const { name, recording } of getUnsaved()) exportRecording(name, recording, 'csv'); }}>{t('Export CSV')}</button>}
-            <button onClick={dismissError}>{t('Dismiss')}</button>
+            <button onClick={dismissError}>{t('Hide')}</button>
           </div>
         )}
-        {app.notice && <div className="banner" role="status"><p>{app.notice}</p><button onClick={dismissNotice}>{t('Dismiss')}</button></div>}
+        {app.notice && <div className="banner" role="status"><p>{app.notice}</p><button onClick={dismissNotice}>{t('Hide')}</button></div>}
       </div>
 
       <main>
@@ -247,10 +248,10 @@ function Welcome({ connecting, onSettings }: { connecting: boolean; onSettings: 
       </div>
       {!usbSupport && <p className="note">{t('This browser can’t reach USB devices. Use Chrome, Edge or Firefox on a computer, or try the simulator here.')}</p>}
       {!keepPanel() && (
-        <div className="warning">
+        <Hideable note="panel">{(dismiss) => <div className="warning">
           <p><strong>{t('The supply’s front panel is locked while WattEver is connected.')}</strong> {t('The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.')} {t('Its buttons and knob won’t respond. You can change this in Settings.')}</p>
-          <button onClick={onSettings}>{t('Open Settings')}</button>
-        </div>
+          <div className="actions"><button onClick={onSettings}>{t('Open Settings')}</button>{dismiss()}</div>
+        </div>}</Hideable>
       )}
       <p className="note">{t('Use the micro-USB data port; the USB-C port only supplies power.')}</p>
       <p className="note">{t('Connecting a battery to the output? Read the Safety page first.')}</p>
@@ -289,7 +290,7 @@ function Control({ s, onBench, onSettings }: { s: Snapshot; onBench: () => void;
         </div>
         {s.output && <p className="note">{t('The output is on, so a preset applies to your load at once.')}</p>}
         {!isRemote && !app.device.panelMode && !app.simulated && (
-          <p className="note">{t('The supply’s front panel is locked.')} {t('The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.')} <button className="link" onClick={onSettings}>{t('Change in Settings')}</button></p>
+          <Hideable note="panel">{(dismiss) => <p className="note">{t('The supply’s front panel is locked.')} {t('The supply only sends fast readings while the panel is locked: about twice a second, instead of every 2 seconds.')} <button className="link" onClick={onSettings}>{t('Change in Settings')}</button> {dismiss('link')}</p>}</Hideable>
         )}
         <dl>
           <div><dt>{t('Trips above')}</dt><dd><bdi>{+s.protections.ovp.toFixed(2)} V, {+s.protections.ocp.toFixed(2)} A</bdi></dd></div>

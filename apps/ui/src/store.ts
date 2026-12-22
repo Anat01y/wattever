@@ -298,6 +298,8 @@ export async function setKeepPanel(on: boolean): Promise<void> {
   saveKeepPanel(on);
 }
 export const turnOff = () => (state.job ? Promise.resolve(cancelJob()) : run((d) => d.setOutput(false)));
+/** Puts the message away. The next lost connection shows it again. */
+export const dismissLost = () => set({ device: { ...state.device, lostReason: null } });
 export const dismissError = () => set({ error: null });
 export const closeDialog = () => set({ dialog: null });
 export const showError = (error: unknown) => set({ error: message(error) });

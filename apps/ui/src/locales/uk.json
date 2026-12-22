@@ -23,7 +23,7 @@
  "Connecting a battery?": "Під’єднуєте акумулятор?",
  "It can feed power back and damage the supply and its charger.": "Він може віддавати енергію назад і пошкодити блок живлення та його зарядний пристрій.",
  "Read this first": "Спершу прочитайте це",
- "Dismiss": "Закрити",
+ "Hide": "Закрити",
  "A phone wants to control the supply.": "Телефон запитує керування блоком живлення.",
  "Its address is {address}. Only allow it if it is yours.": "Його адреса: {address}. Дозволяйте, лише якщо це ваш телефон.",
  "Refuse": "Відхилити",

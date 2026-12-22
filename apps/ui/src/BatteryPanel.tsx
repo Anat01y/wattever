@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CHEMISTRIES, planCharge, type ChargePlan, type ChargeSettings, type Chemistry } from '@wattever/core';
 import { Num } from './AutomatePanel';
+import { Hideable } from './controls';
 import { charge, elapsed } from './format';
 import { N, t, translateMessage } from './i18n';
 import { cancelJob, editBattery, startCharge, useApp } from './store';
@@ -52,13 +53,14 @@ export function BatteryPanel({ onInfo }: { onInfo: () => void }) {
             <div><dt>{t('Won’t start below')}</dt><dd><bdi>{plan.minPackVolts.toFixed(2)} V</bdi></dd></div>
           </dl>
         )}
-        <div className="warning">
+        <Hideable note="batteryDamage">{(dismiss) => <div className="warning">
           <p><strong>{t('A battery can damage the supply.')}</strong> {t('If input power is lost, the battery can feed back into the supply and its USB-C charger. FNIRSI recommends a Schottky diode on the output. Disconnect the battery before you unplug the supply.')}</p>
-          <button onClick={onInfo}>{t('Read the details')}</button>
-        </div>
-        <div className="warning">
+          <div className="actions"><button onClick={onInfo}>{t('Read the details')}</button>{dismiss()}</div>
+        </div>}</Hideable>
+        <Hideable note="batteryAttend">{(dismiss) => <div className="warning">
           <p><strong>{t('Stay with a charging battery.')}</strong> {t('This app can’t see cell temperature or balance cells. Keep it open and in front: if it closes, is suspended or the cable is pulled, the supply keeps charging with no cutoff. Use packs with a protection circuit.')}</p>
-        </div>
+          {dismiss()}
+        </div>}</Hideable>
         {running ? (
           <>
             <p>{t(PHASES[running.phase])}: <span dir="ltr">{s?.voltage.toFixed(3)} V, {s?.current.toFixed(3)} A</span></p>

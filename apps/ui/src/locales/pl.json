@@ -23,7 +23,7 @@
  "Connecting a battery?": "Podłączasz akumulator?",
  "It can feed power back and damage the supply and its charger.": "Może oddawać energię z powrotem i uszkodzić zasilacz oraz jego ładowarkę.",
  "Read this first": "Najpierw przeczytaj",
- "Dismiss": "Zamknij",
+ "Hide": "Zamknij",
  "A phone wants to control the supply.": "Telefon chce sterować zasilaczem.",
  "Its address is {address}. Only allow it if it is yours.": "Jego adres to {address}. Zezwól tylko wtedy, gdy to Twój telefon.",
  "Refuse": "Odmów",

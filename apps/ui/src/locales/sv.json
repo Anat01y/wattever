@@ -23,7 +23,7 @@
  "Connecting a battery?": "Ska du ansluta ett batteri?",
  "It can feed power back and damage the supply and its charger.": "Det kan mata tillbaka ström och skada nätaggregatet och dess laddare.",
  "Read this first": "Läs detta först",
- "Dismiss": "Stäng",
+ "Hide": "Stäng",
  "A phone wants to control the supply.": "En telefon vill styra nätaggregatet.",
  "Its address is {address}. Only allow it if it is yours.": "Adressen är {address}. Tillåt bara om det är din telefon.",
  "Refuse": "Neka",

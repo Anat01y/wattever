@@ -23,7 +23,7 @@
  "Connecting a battery?": "Vous branchez une batterie ?",
  "It can feed power back and damage the supply and its charger.": "Elle peut renvoyer du courant et endommager l’alimentation et son chargeur.",
  "Read this first": "À lire d’abord",
- "Dismiss": "Fermer",
+ "Hide": "Fermer",
  "A phone wants to control the supply.": "Un téléphone veut contrôler l’alimentation.",
  "Its address is {address}. Only allow it if it is yours.": "Son adresse est {address}. Ne l’autorisez que s’il est à vous.",
  "Refuse": "Refuser",

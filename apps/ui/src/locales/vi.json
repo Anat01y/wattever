@@ -23,7 +23,7 @@
  "Connecting a battery?": "Bạn định nối pin?",
  "It can feed power back and damage the supply and its charger.": "Pin có thể cấp điện ngược và làm hỏng bộ nguồn cùng bộ sạc của nó.",
  "Read this first": "Hãy đọc phần này trước",
- "Dismiss": "Đóng",
+ "Hide": "Đóng",
  "A phone wants to control the supply.": "Một điện thoại muốn điều khiển bộ nguồn.",
  "Its address is {address}. Only allow it if it is yours.": "Địa chỉ của điện thoại là {address}. Chỉ cho phép nếu đó là máy của bạn.",
  "Refuse": "Từ chối",

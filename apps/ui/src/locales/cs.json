@@ -23,7 +23,7 @@
  "Connecting a battery?": "Připojujete baterii?",
  "It can feed power back and damage the supply and its charger.": "Může vracet energii zpět a poškodit zdroj i jeho nabíječku.",
  "Read this first": "Nejdřív si přečtěte",
- "Dismiss": "Zavřít",
+ "Hide": "Zavřít",
  "A phone wants to control the supply.": "Telefon chce ovládat zdroj.",
  "Its address is {address}. Only allow it if it is yours.": "Jeho adresa je {address}. Povolte ho, jen pokud je váš.",
  "Refuse": "Odmítnout",

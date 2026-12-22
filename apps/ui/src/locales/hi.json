@@ -23,7 +23,7 @@
  "Connecting a battery?": "बैटरी जोड़ रहे हैं?",
  "It can feed power back and damage the supply and its charger.": "वह पावर वापस भेजकर सप्लाई और उसके चार्जर को नुकसान पहुँचा सकती है।",
  "Read this first": "पहले इसे पढ़ें",
- "Dismiss": "हटाएँ",
+ "Hide": "हटाएँ",
  "A phone wants to control the supply.": "एक फ़ोन सप्लाई को कंट्रोल करना चाहता है।",
  "Its address is {address}. Only allow it if it is yours.": "उसका पता {address} है। अनुमति तभी दें जब वह आपका हो।",
  "Refuse": "मना करें",

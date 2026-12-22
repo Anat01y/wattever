@@ -23,7 +23,7 @@
  "Connecting a battery?": "จะต่อแบตเตอรี่หรือไม่",
  "It can feed power back and damage the supply and its charger.": "แบตเตอรี่อาจจ่ายไฟย้อนกลับและทำให้แหล่งจ่ายไฟกับที่ชาร์จของเครื่องเสียหาย",
  "Read this first": "อ่านก่อน",
- "Dismiss": "ซ่อน",
+ "Hide": "ซ่อน",
  "A phone wants to control the supply.": "มีโทรศัพท์ต้องการควบคุมแหล่งจ่ายไฟ",
  "Its address is {address}. Only allow it if it is yours.": "ที่อยู่ของเครื่องคือ {address} อนุญาตเฉพาะเมื่อเป็นเครื่องของคุณเท่านั้น",
  "Refuse": "ปฏิเสธ",

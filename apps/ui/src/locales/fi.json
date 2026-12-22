@@ -23,7 +23,7 @@
  "Connecting a battery?": "Aiotko kytkeä akun?",
  "It can feed power back and damage the supply and its charger.": "Se voi syöttää virtaa takaisin ja vaurioittaa virtalähdettä ja sen laturia.",
  "Read this first": "Lue tämä ensin",
- "Dismiss": "Sulje",
+ "Hide": "Sulje",
  "A phone wants to control the supply.": "Puhelin haluaa ohjata virtalähdettä.",
  "Its address is {address}. Only allow it if it is yours.": "Sen osoite on {address}. Salli vain, jos puhelin on sinun.",
  "Refuse": "Estä",

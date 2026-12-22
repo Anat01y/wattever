@@ -22,5 +22,12 @@ let panel = get('keepPanel') === true;
 export const keepPanel = () => panel;
 export function saveKeepPanel(on: boolean): void { panel = on; put('keepPanel', on); }
 
+export type Note = 'panel' | 'batteryDamage' | 'batteryAttend';
+/** Battery warnings come back the next time the app is opened, because missing one can cost hardware. */
+const REMEMBERED: Note[] = ['panel'];
+const hidden = new Set<Note>(REMEMBERED.filter((note) => get(`hidden.${note}`) === true));
+export const isHidden = (note: Note) => hidden.has(note);
+export function hideNote(note: Note): void { hidden.add(note); if (REMEMBERED.includes(note)) put(`hidden.${note}`, true); }
+
 export const isBatteryNoteRead = () => get('batteryNote') === true;
 export const markBatteryNoteRead = () => put('batteryNote', true);

@@ -23,7 +23,7 @@
  "Connecting a battery?": "Ingin menghubungkan baterai?",
  "It can feed power back and damage the supply and its charger.": "Baterai dapat mengalirkan daya balik dan merusak catu daya beserta pengisi dayanya.",
  "Read this first": "Baca ini dahulu",
- "Dismiss": "Tutup",
+ "Hide": "Tutup",
  "A phone wants to control the supply.": "Sebuah ponsel ingin mengontrol catu daya.",
  "Its address is {address}. Only allow it if it is yours.": "Alamatnya {address}. Izinkan hanya jika ponsel itu milik Anda.",
  "Refuse": "Tolak",

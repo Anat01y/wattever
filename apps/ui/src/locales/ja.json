@@ -23,7 +23,7 @@
  "Connecting a battery?": "電池を接続しますか？",
  "It can feed power back and damage the supply and its charger.": "電池から電力が逆流し、電源装置とその充電器が損傷することがあります。",
  "Read this first": "最初にお読みください",
- "Dismiss": "閉じる",
+ "Hide": "閉じる",
  "A phone wants to control the supply.": "スマートフォンが電源装置の操作を求めています。",
  "Its address is {address}. Only allow it if it is yours.": "アドレスは {address} です。ご自身のものである場合にのみ許可してください。",
  "Refuse": "拒否",

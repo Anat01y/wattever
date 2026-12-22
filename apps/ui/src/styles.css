@@ -47,6 +47,7 @@ nav button[aria-current] { color: var(--ink); background: var(--panel); }
 main { flex: 1; display: flex; flex-direction: column; padding: 20px max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 .banner { display: flex; align-items: center; gap: 16px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .banner p { flex: 1; }
+.banner.danger button { background: none; border-color: #fff; color: #fff; }
 .banner.danger, .banner.error { background: var(--danger); color: #fff; padding-block: 14px; }
 .banner.error button { background: none; border-color: #fff; color: #fff; }
 /* Over the page, so a message never moves the control under a finger. */

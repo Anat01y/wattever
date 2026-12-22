@@ -23,7 +23,7 @@
  "Connecting a battery?": "باتری وصل می‌کنید؟",
  "It can feed power back and damage the supply and its charger.": "باتری می‌تواند برق را برگرداند و به منبع تغذیه و شارژر آن آسیب بزند.",
  "Read this first": "اول این را بخوانید",
- "Dismiss": "بستن",
+ "Hide": "بستن",
  "A phone wants to control the supply.": "یک تلفن می‌خواهد منبع تغذیه را کنترل کند.",
  "Its address is {address}. Only allow it if it is yours.": "نشانی آن {address} است. فقط اگر تلفن خودتان است اجازه دهید.",
  "Refuse": "رد کردن",

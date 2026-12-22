@@ -23,7 +23,7 @@
  "Connecting a battery?": "هل ستوصل بطارية؟",
  "It can feed power back and damage the supply and its charger.": "قد تعيد البطارية الطاقة إلى مزود الطاقة فتتلفه وتتلف شاحنه.",
  "Read this first": "اقرأ هذا أولًا",
- "Dismiss": "إغلاق",
+ "Hide": "إغلاق",
  "A phone wants to control the supply.": "يريد هاتف التحكم في مزود الطاقة.",
  "Its address is {address}. Only allow it if it is yours.": "عنوانه {address}. لا تسمح له إلا إذا كان هاتفك.",
  "Refuse": "رفض",

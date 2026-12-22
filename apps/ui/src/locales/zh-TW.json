@@ -23,7 +23,7 @@
  "Connecting a battery?": "要連接電池嗎？",
  "It can feed power back and damage the supply and its charger.": "電池可能會向電源供應器逆向送電，損壞電源供應器及其充電器。",
  "Read this first": "請先閱讀",
- "Dismiss": "關閉提示",
+ "Hide": "關閉提示",
  "A phone wants to control the supply.": "有手機要求控制電源供應器。",
  "Its address is {address}. Only allow it if it is yours.": "其位址為 {address}。僅在這是您的手機時才允許。",
  "Refuse": "拒絕",

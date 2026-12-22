@@ -23,7 +23,7 @@
  "Connecting a battery?": "Свързвате батерия?",
  "It can feed power back and damage the supply and its charger.": "Тя може да върне енергия обратно и да повреди захранващия блок и зарядното му устройство.",
  "Read this first": "Първо прочетете това",
- "Dismiss": "Затваряне",
+ "Hide": "Затваряне",
  "A phone wants to control the supply.": "Телефон иска да управлява захранващия блок.",
  "Its address is {address}. Only allow it if it is yours.": "Адресът му е {address}. Разрешете само ако е ваш.",
  "Refuse": "Отказ",

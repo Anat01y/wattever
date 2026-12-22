@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { t } from './i18n';
+import { hideNote, isHidden, type Note } from './preferences';
 
 interface NumberFieldProps {
   label: string;
@@ -63,6 +64,13 @@ export function NumberField({ label, unit, value, min, max, step, digits = 2, di
         : draft !== null && !busy && <p id={`${id}-hint`} className="note">{t('Not set yet. Now {value}', { value: `${value.toFixed(digits)} ${unit}`.trim() })}</p>}
     </form>
   );
+}
+
+/** A message the user can put away. The children get the button, so it can sit beside other actions. */
+export function Hideable({ note, children }: { note: Note; children: (button: (className?: string) => ReactNode) => ReactNode }) {
+  const [gone, setGone] = useState(() => isHidden(note));
+  if (gone) return null;
+  return children((className) => <button className={className} onClick={() => { hideNote(note); setGone(true); }}>{t('Hide')}</button>);
 }
 
 export function Dialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {

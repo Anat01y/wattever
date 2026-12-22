@@ -23,7 +23,7 @@
  "Connecting a battery?": "Conectați o baterie?",
  "It can feed power back and damage the supply and its charger.": "Poate trimite energie înapoi și poate deteriora sursa și încărcătorul acesteia.",
  "Read this first": "Citiți mai întâi",
- "Dismiss": "Închideți",
+ "Hide": "Închideți",
  "A phone wants to control the supply.": "Un telefon vrea să controleze sursa.",
  "Its address is {address}. Only allow it if it is yours.": "Adresa lui este {address}. Permiteți-i accesul doar dacă este al dvs.",
  "Refuse": "Refuzați",

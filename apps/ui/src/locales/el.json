@@ -23,7 +23,7 @@
  "Connecting a battery?": "Συνδέετε μπαταρία;",
  "It can feed power back and damage the supply and its charger.": "Μπορεί να επιστρέψει ενέργεια και να προκαλέσει ζημιά στο τροφοδοτικό και στον φορτιστή του.",
  "Read this first": "Διαβάστε πρώτα αυτό",
- "Dismiss": "Κλείσιμο",
+ "Hide": "Κλείσιμο",
  "A phone wants to control the supply.": "Ένα τηλέφωνο θέλει να ελέγχει το τροφοδοτικό.",
  "Its address is {address}. Only allow it if it is yours.": "Η διεύθυνσή του είναι {address}. Επιτρέψτε το μόνο αν είναι δικό σας.",
  "Refuse": "Απόρριψη",

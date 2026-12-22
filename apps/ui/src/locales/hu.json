@@ -23,7 +23,7 @@
  "Connecting a battery?": "Akkumulátort csatlakoztat?",
  "It can feed power back and damage the supply and its charger.": "Visszatáplálhat, és károsíthatja a tápegységet és annak töltőjét.",
  "Read this first": "Előbb olvassa el",
- "Dismiss": "Bezárás",
+ "Hide": "Bezárás",
  "A phone wants to control the supply.": "Egy telefon vezérelni szeretné a tápegységet.",
  "Its address is {address}. Only allow it if it is yours.": "A címe: {address}. Csak akkor engedélyezze, ha az Öné.",
  "Refuse": "Elutasítás",

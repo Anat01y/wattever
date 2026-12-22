@@ -23,7 +23,7 @@
  "Connecting a battery?": "מחברים סוללה?",
  "It can feed power back and damage the supply and its charger.": "היא עלולה להזרים אנרגיה חזרה ולגרום נזק לספק ולמטען שלו.",
  "Read this first": "קראו את זה קודם",
- "Dismiss": "סגירה",
+ "Hide": "סגירה",
  "A phone wants to control the supply.": "טלפון מבקש לשלוט בספק.",
  "Its address is {address}. Only allow it if it is yours.": "הכתובת שלו היא {address}. אשרו אותו רק אם הוא שלכם.",
  "Refuse": "דחייה",

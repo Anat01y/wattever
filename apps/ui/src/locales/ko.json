@@ -23,7 +23,7 @@
  "Connecting a battery?": "배터리를 연결하시나요?",
  "It can feed power back and damage the supply and its charger.": "배터리에서 전력이 역류하여 전원 장치와 충전기가 손상될 수 있습니다.",
  "Read this first": "먼저 읽어 보세요",
- "Dismiss": "닫기",
+ "Hide": "닫기",
  "A phone wants to control the supply.": "휴대폰에서 전원 장치를 제어하려고 합니다.",
  "Its address is {address}. Only allow it if it is yours.": "주소는 {address}입니다. 본인의 휴대폰인 경우에만 허용하세요.",
  "Refuse": "거부",

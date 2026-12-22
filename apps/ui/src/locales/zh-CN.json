@@ -23,7 +23,7 @@
  "Connecting a battery?": "要连接电池吗？",
  "It can feed power back and damage the supply and its charger.": "电池可能向电源反向供电，损坏电源及其充电器。",
  "Read this first": "请先阅读",
- "Dismiss": "关闭提示",
+ "Hide": "关闭提示",
  "A phone wants to control the supply.": "有手机请求控制此电源。",
  "Its address is {address}. Only allow it if it is yours.": "其地址为 {address}。仅当这是您的手机时才允许。",
  "Refuse": "拒绝",

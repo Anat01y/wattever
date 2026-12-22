@@ -168,3 +168,16 @@ it('the front panel setting is remembered and used on the next connection', asyn
   await act2!(async () => { await S.disconnect(true); await S.connectSimulator(); });
   expect([S.getApp().device.panelMode, localStorage.getItem('wattever.keepPanel')]).toEqual([true, 'true']);
 }, 15000);
+
+it('every message can be put away, and battery warnings return next time', async () => {
+  await start(true); await click('Battery');
+  const warnings = () => ui.querySelectorAll('.warning').length;
+  expect(warnings()).toBe(2); await click('Hide'); await click('Hide'); expect(warnings()).toBe(0);
+  await click('Control'); await click('Battery'); expect(warnings()).toBe(0);
+  await act2!(async () => { sup().unplug(); await wait(50); });
+  expect(ui.querySelector('.banner.danger')).not.toBeNull(); await click('Hide'); expect(ui.querySelector('.banner.danger')).toBeNull();
+  await click('Control'); expect(ui.textContent).toContain('front panel is locked'); await click('Hide'); expect(ui.textContent).not.toContain('front panel is locked');
+  expect([localStorage.getItem('wattever.hidden.panel'), localStorage.getItem('wattever.hidden.batteryDamage')]).toEqual(['true', null]);
+  await act2!(async () => { await S.connectSimulator(); sup().unplug(); await wait(50); });
+  expect(ui.querySelector('.banner.danger')).not.toBeNull();
+}, 15000);

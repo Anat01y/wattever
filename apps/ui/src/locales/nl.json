@@ -23,7 +23,7 @@
  "Connecting a battery?": "Ga je een accu aansluiten?",
  "It can feed power back and damage the supply and its charger.": "Die kan stroom terugleveren en de voeding en de lader ervan beschadigen.",
  "Read this first": "Lees dit eerst",
- "Dismiss": "Sluiten",
+ "Hide": "Sluiten",
  "A phone wants to control the supply.": "Een telefoon wil de voeding bedienen.",
  "Its address is {address}. Only allow it if it is yours.": "Het adres is {address}. Sta dit alleen toe als het jouw telefoon is.",
  "Refuse": "Weigeren",
