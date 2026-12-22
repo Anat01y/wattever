@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { STOP_LABELS, parseProgram, validateProgram, type Program, type Step, type StopConditions } from '@wattever/core';
+import { elapsed } from './format';
 import { download, pickText } from './HistoryPanel';
 import { loadPrograms, savePrograms } from './programs';
 import { cancelJob, editProgram, showError, startProgram, useApp } from './store';
@@ -99,12 +100,12 @@ export function AutomatePanel() {
           : <button className="primary big" disabled={!connected || !!problem || !!job} onClick={() => void startProgram(program)}>Run program</button>}
         {!connected && <p className="note">Connect a supply or the simulator on the Control tab first.</p>}
         {problem && <p className="hint" role="status">{problem}</p>}
-        {running && <p>Step {running.step + 1} of {program.steps.length}, cycle {running.cycle + 1} of {program.repeat}, {Math.floor(running.elapsedSeconds)} s</p>}
+        {running && <p>Step {running.step + 1} of {program.steps.length}, run {running.cycle + 1} of {program.repeat}, {elapsed(running.elapsedSeconds * 1000)} so far</p>}
       </div>
       <aside>
         <p className="note">The output turns off when a program ends, stops or fails. Keep this app open and in front: if it closes, is suspended or the cable is pulled, the supply keeps running at its last setting, so don’t leave a risky load unattended.</p>
         <fieldset key={version} disabled={!!running}>
-          <Num label="Repeat" value={program.repeat} onChange={(v) => setProgram({ ...program, repeat: v ?? NaN })} />
+          <Num label="Times to run" value={program.repeat} onChange={(v) => setProgram({ ...program, repeat: v ?? NaN })} />
           <h2>Stop early when</h2>
           {STOPS.map((key) => (
             <Num key={key} label={STOP_LABELS[key]} unit={STOP_UNITS[key]} optional value={program.stop[key]} onChange={(v) => setProgram({ ...program, stop: { ...program.stop, [key]: v } })} />
@@ -135,7 +136,7 @@ function StepFields({ step, onChange }: { step: Step; onChange: (step: Step) => 
     return (
       <>
         <Num label="Voltage" unit="V" value={step.voltage} onChange={(v) => onChange({ ...step, voltage: v ?? NaN })} />
-        <Num label="Current" unit="A" value={step.current} onChange={(v) => onChange({ ...step, current: v ?? NaN })} />
+        <Num label="Current limit" unit="A" value={step.current} onChange={(v) => onChange({ ...step, current: v ?? NaN })} />
         <Num label="Time" unit="s" value={step.seconds} onChange={(v) => onChange({ ...step, seconds: v ?? NaN })} />
       </>
     );
@@ -145,7 +146,7 @@ function StepFields({ step, onChange }: { step: Step; onChange: (step: Step) => 
     <>
       <label className="num"><span>Change</span>
         <select value={step.quantity} onChange={(e) => onChange({ ...step, quantity: e.target.value as 'voltage' | 'current' })}>
-          <option value="voltage">Voltage</option><option value="current">Current</option>
+          <option value="voltage">Voltage</option><option value="current">Current limit</option>
         </select>
       </label>
       <Num label="From" unit={unit} value={step.from} onChange={(v) => onChange({ ...step, from: v ?? NaN })} />
@@ -154,7 +155,7 @@ function StepFields({ step, onChange }: { step: Step; onChange: (step: Step) => 
         ? <Num label="Time" unit="s" value={step.seconds} onChange={(v) => onChange({ ...step, seconds: v ?? NaN })} />
         : <>
             <Num label="Step" unit={unit} value={step.step} onChange={(v) => onChange({ ...step, step: v ?? NaN })} />
-            <Num label="Each" unit="s" value={step.dwellSeconds} onChange={(v) => onChange({ ...step, dwellSeconds: v ?? NaN })} />
+            <Num label="Time per step" unit="s" value={step.dwellSeconds} onChange={(v) => onChange({ ...step, dwellSeconds: v ?? NaN })} />
           </>}
     </>
   );

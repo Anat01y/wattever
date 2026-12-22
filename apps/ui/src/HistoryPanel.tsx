@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { Recording, type RecordingSummary } from '@wattever/core';
 import { deleteRecording, listRecordings, loadRecording, renameRecording, saveRecording } from './history';
+import { charge, duration, energy } from './format';
 import { Graph } from './Graph';
 import { XyPlot } from './XyPlot';
 import { showError, useApp } from './store';
@@ -43,11 +44,6 @@ export function pickText(accept: string): Promise<string | null> {
     input.click();
   });
 }
-
-const duration = (ms: number) => {
-  const s = Math.round(ms / 1000);
-  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map((n) => String(n).padStart(2, '0')).join(':');
-};
 
 export function HistoryPanel() {
   const { historyVersion } = useApp();
@@ -103,7 +99,7 @@ export function HistoryPanel() {
         <li key={item.id}>
           <div>
             <strong>{item.name}</strong>
-            <span>{duration(item.durationMs)} · {item.samples} samples · {(item.ampHours * 1000).toFixed(1)} mAh · {item.wattHours.toFixed(3)} Wh</span>
+            <span>{duration(item.durationMs)} · {item.samples} readings · {charge(item.ampHours)} · {energy(item.wattHours)}</span>
           </div>
           <button onClick={() => loadRecording(item.id).then((recording) => setOpened({ item, recording }), showError)}>Open</button>
           {deleting === item.id

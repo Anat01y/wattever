@@ -14,7 +14,14 @@ export interface RecordingSummary {
 }
 
 /** Gaps longer than this (a dropped link, a sleeping laptop) are not integrated. */
-const MAX_GAP_MS = 5000;
+export const MAX_GAP_MS = 5000;
+
+/** Local time with its offset, so an export matches the clock on screen and is still unambiguous. */
+function localIso(ms: number): string {
+  const offset = -new Date(ms).getTimezoneOffset();
+  const pad = (n: number) => String(Math.floor(Math.abs(n))).padStart(2, '0');
+  return `${new Date(ms + offset * 60_000).toISOString().slice(0, -1)}${offset < 0 ? '-' : '+'}${pad(offset / 60)}:${pad(offset % 60)}`;
+}
 
 /** Time-stamped samples with charge and energy integrated from the readings. */
 export class Recording {
@@ -56,7 +63,7 @@ export class Recording {
   }
 
   stats(channel: Channel, from = -Infinity, to = Infinity): Stats | null {
-    let min = Infinity, max = -Infinity, sum = 0, count = 0;
+    let min = Infinity, max = -Infinity, sum = 0, count = 0, area = 0, covered = 0, last = -1;
     for (let i = 0; i < this.length; i++) {
       if (this.time[i]! < from || this.time[i]! > to) continue;
       const value = this[channel][i]!;
@@ -64,15 +71,33 @@ export class Recording {
       if (value > max) max = value;
       sum += value;
       count++;
+      const ms = last < 0 ? 0 : this.time[i]! - this.time[last]!;
+      if (ms > 0 && ms <= MAX_GAP_MS) {
+        area += ((this[channel][last]! + value) / 2) * ms;
+        covered += ms;
+      }
+      last = i;
     }
-    return count ? { min, max, mean: sum / count } : null;
+    // Weighted by time, because readings are not evenly spaced. Average current times time is then the charge.
+    return count ? { min, max, mean: covered ? area / covered : sum / count } : null;
+  }
+
+  /** How many readings a range holds and the usual time between them, ignoring gaps. */
+  density(from = -Infinity, to = Infinity): { count: number; intervalMs: number | null } {
+    let count = 0, steps = 0, covered = 0;
+    for (let i = 0; i < this.length; i++) {
+      if (this.time[i]! < from || this.time[i]! > to) continue;
+      const ms = count++ ? this.time[i]! - this.time[i - 1]! : 0;
+      if (ms > 0 && ms <= MAX_GAP_MS) { covered += ms; steps++; }
+    }
+    return { count, intervalMs: steps ? covered / steps : null };
   }
 
   toCsv(): string {
     const rows = ['time,elapsed_s,voltage_V,current_A,power_W'];
     for (let i = 0; i < this.length; i++) {
       rows.push([
-        new Date(this.time[i]!).toISOString(),
+        localIso(this.time[i]!),
         ((this.time[i]! - this.time[0]!) / 1000).toFixed(3),
         this.voltage[i]!.toFixed(4), this.current[i]!.toFixed(4), this.power[i]!.toFixed(4),
       ].join(','));

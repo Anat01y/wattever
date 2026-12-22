@@ -63,6 +63,7 @@ export const editBattery = (battery: ChargeSettings) => set({ battery });
 /** About 14 hours of live data at two samples a second. */
 export let live = new Recording(100_000);
 let recording: Recording | null = null;
+let endedByUser = false;
 let recordingName: string | null = null;
 let draft: Draft | null = null;
 let device: Dps150 | null = null;
@@ -95,7 +96,9 @@ async function connect(transport: Transport, simulated: boolean): Promise<void> 
   const next = new Dps150(transport);
   next.guard = getGuard();
   device = next;
-  live = new Recording(100_000);
+  // A pulled cable must not cost the graph that led up to it.
+  if (simulated || state.simulated || endedByUser) live = new Recording(100_000);
+  endedByUser = false;
   set({ simulated, error: null, tick: 0 });
   next.onState((deviceState) => {
     if (device !== next) return;
@@ -184,6 +187,7 @@ export async function disconnect(outputOff: boolean): Promise<void> {
     await jobDone;
   }
   const ok = await run((d) => d.disconnect({ outputOff }));
+  if (ok) endedByUser = true;
   if (quit && ok) await quitApp();
 }
 
@@ -294,13 +298,14 @@ export function startRecording(name: string | null = null): void {
   set({ recordingSince: Date.now() });
 }
 
+const SAVED = 'Recording saved. Open it under Recordings.';
 type Finished = { recording: Recording; name: string; draft: Draft | null };
 let unsaved: Finished[] = [];
 
 /** Stops and saves. Anything that cannot be saved is kept, and tried again on the next call. */
 export async function stopRecording(): Promise<void> {
   if (recording) {
-    const finished = { recording, draft, name: `${recordingName ?? 'Recording'} ${new Date(recording.time[0] ?? Date.now()).toLocaleString()}` };
+    const finished = { recording, draft, name: `${state.simulated ? 'Simulated: ' : ''}${recordingName ?? 'Recording'} ${new Date(recording.time[0] ?? Date.now()).toLocaleString()}` };
     if (recording.length > 1) unsaved.push(finished);
     else void draft?.discard().catch(() => undefined);
     recording = draft = null;
@@ -312,7 +317,9 @@ export async function stopRecording(): Promise<void> {
     try {
       await saveRecording(item.name, item.recording);
       await item.draft?.discard().catch(() => undefined);
-      set({ historyVersion: state.historyVersion + 1, notice: state.notice ?? 'Recording saved. Open it under Recordings.' });
+      set({ historyVersion: state.historyVersion + 1, notice: state.notice ?? SAVED });
+      // Good news should not cover the figures for long. How a job ended stays until dismissed.
+      setTimeout(() => { if (state.notice === SAVED) set({ notice: null }); }, 6000);
     } catch (error) {
       unsaved.push(item);
       set({ error: `The recording could not be saved: ${message(error)}. It is kept while the app is open.` });

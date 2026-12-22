@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import uPlot from 'uplot';
-import type { Channel, Recording } from '@wattever/core';
+import { MAX_GAP_MS, type Channel, type Recording } from '@wattever/core';
+import { charge, clock, clockMinutes, duration, elapsed, energy } from './format';
 import { useIsDark } from './theme';
 
 /** Dashes tell the lines apart without colour. */
@@ -16,6 +17,21 @@ const WINDOWS = [
   { label: 'All', seconds: 0 },
 ];
 
+/** Steps people count time in, from a tenth of a second to a day. */
+const TIME_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14_400, 21_600, 43_200, 86_400];
+/** Fewer than about three readings would leave the graph empty. */
+const MIN_ZOOM_S = 2;
+
+/** Columns for the chart. A pause in the readings breaks the line instead of drawing values nobody measured. */
+function columns(r: Recording, base: number): uPlot.AlignedData {
+  const x: number[] = [], v: (number | null)[] = [], a: (number | null)[] = [], w: (number | null)[] = [];
+  for (let i = 0; i < r.length; i++) {
+    if (i && r.time[i]! - r.time[i - 1]! > MAX_GAP_MS) { x.push((r.time[i - 1]! + 1 - base) / 1000); v.push(null); a.push(null); w.push(null); }
+    x.push((r.time[i]! - base) / 1000); v.push(r.voltage[i]!); a.push(r.current[i]!); w.push(r.power[i]!);
+  }
+  return [x, v, a, w];
+}
+
 /** Live or saved graph. Drag to zoom; choosing a window returns to following. */
 export function Graph({ recording, tick, isLive }: { recording: Recording; tick: number; isLive: boolean }) {
   const host = useRef<HTMLDivElement>(null);
@@ -29,8 +45,10 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
   const [measuring, setMeasuring] = useState(false);
   /** Cursor times in milliseconds. */
   const [marks, setMarks] = useState<number[]>([]);
-  const latest = useRef({ measuring, marks });
-  latest.current = { measuring, marks };
+  // Live graphs run on the clock. In a saved one, the time since its start says more.
+  const base = isLive ? 0 : (recording.time[0] ?? 0);
+  const latest = useRef({ measuring, marks, recording, base });
+  latest.current = { measuring, marks, recording, base };
 
   useEffect(() => {
     const element = host.current!;
@@ -51,17 +69,22 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
       (_u, _min, max) => [0, Math.max(minSpan, (max ?? 0) * headroom)];
     const chart = new uPlot({
       width: element.clientWidth, height: element.clientHeight,
-      scales: { voltage: { range: floor(1, 1.1) }, current: { range: floor(0.1, 1.4) }, power: { range: floor(0.5, 1.9) } },
+      scales: { x: { time: false }, voltage: { range: floor(1, 1.1) }, current: { range: floor(0.1, 1.4) }, power: { range: floor(0.5, 1.9) } },
       axes: [
-        { stroke: color('--muted'), grid: { stroke: color('--line'), width: 1 }, ticks: { show: false }, font: '12px Figtree Variable, sans-serif' },
+        {
+          stroke: color('--muted'), grid: { stroke: color('--line'), width: 1 }, ticks: { show: false }, font: '12px Figtree Variable, sans-serif',
+          incrs: TIME_STEPS, space: 84,
+          values: (_u, ticks, _axis, _space, step) => ticks.map((t) => (!isLive ? elapsed(t * 1000, step < 1 ? 1 : 0)
+            : step >= 60 ? clockMinutes(t * 1000) : clock(t * 1000, step < 1 ? 1 : 0))),
+        },
         axis('voltage', 'V', { grid: { show: true, stroke: color('--line'), width: 1 } }),
         axis('current', 'A', { side: 1 }),
         axis('power', 'W', { side: 1 }),
       ],
       series: [
-        {},
+        { label: 'Time', value: (_u, t) => (t == null ? '' : isLive ? clock(t * 1000, 1) : `${elapsed(t * 1000, 1)} (${clock(t * 1000 + latest.current.base, 1)})`) },
         ...CHANNELS.map(({ key, label, unit, dash }): uPlot.Series => ({
-          label, scale: key, stroke: color(`--${key}`), width: 2, dash, points: { show: false },
+          label, scale: key, stroke: color(`--${key}`), width: 2, dash, points: { size: 6, space: 14 }, // Real readings appear as dots once there is room.
           value: (_u, v) => (v == null ? '' : `${v.toFixed(3)} ${unit}`),
         })),
       ],
@@ -75,7 +98,7 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
           ctx.setLineDash([]);
           ctx.font = `700 ${13 * devicePixelRatio}px Figtree Variable, sans-serif`;
           latest.current.marks.forEach((mark, i) => {
-            const x = u.valToPos(mark / 1000, 'x', true);
+            const x = u.valToPos((mark - latest.current.base) / 1000, 'x', true);
             if (x < bbox.left || x > bbox.left + bbox.width) return;
             ctx.beginPath();
             ctx.moveTo(x, bbox.top);
@@ -87,7 +110,9 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
         }],
         setSelect: [(u) => {
           if (u.select.width < 8) return;
-          setZoom([u.posToVal(u.select.left, 'x'), u.posToVal(u.select.left + u.select.width, 'x')]);
+          const [a, b] = [u.posToVal(u.select.left, 'x'), u.posToVal(u.select.left + u.select.width, 'x')];
+          const extra = Math.max(0, MIN_ZOOM_S - (b - a)) / 2;
+          setZoom([a - extra, b + extra]);
           u.setSelect({ left: 0, top: 0, width: 0, height: 0 }, false);
         }],
       },
@@ -97,7 +122,10 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
     chart.over.addEventListener('pointerdown', (e) => { downX = e.clientX; });
     chart.over.addEventListener('click', (e) => {
       if (!latest.current.measuring || Math.abs(e.clientX - downX) > 6) return;
-      const time = chart.posToVal(e.offsetX, 'x') * 1000;
+      // Cursors sit on real readings, so the line and its figures always belong together.
+      const { recording: shown, base: start } = latest.current;
+      const time = shown.time[shown.indexAt(chart.posToVal(e.offsetX, 'x') * 1000 + start)];
+      if (time === undefined) return;
       setMarks((old) => (old.length === 1 ? [old[0]!, time].sort((a, b) => a - b) : [time]));
     });
     // uPlot only listens to the mouse, so give touch the same drag to zoom.
@@ -122,7 +150,7 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
       chart.destroy();
       plot.current = null;
     };
-  }, [dark]);
+  }, [dark, isLive]);
 
   useEffect(() => {
     const chart = plot.current;
@@ -141,17 +169,20 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
     chart.setSize({ width, height });
   }, [hidden, dark, narrow]);
 
-  const newest = (recording.time.at(-1) ?? Date.now()) / 1000;
-  const oldest = (recording.time[0] ?? Date.now()) / 1000;
+  const newest = ((recording.time.at(-1) ?? Date.now()) - base) / 1000;
+  const oldest = ((recording.time[0] ?? Date.now()) - base) / 1000;
   const [from, to] = zoom ?? (seconds ? [newest - seconds, newest] : [oldest, Math.max(newest, oldest + 1)]);
 
   useEffect(() => {
     const chart = plot.current;
     if (!chart) return;
     // Resetting scales here is what makes the vertical axes fit data that is only set once.
-    chart.setData([recording.time.map((t) => t / 1000), recording.voltage, recording.current, recording.power]);
+    chart.setData(columns(recording, base));
     chart.setScale('x', { min: from, max: to });
-  }, [recording, tick, from, to, dark, hidden, marks]);
+  }, [recording, tick, from, to, dark, hidden, marks, base]);
+
+  const range = [from * 1000 + base, to * 1000 + base] as const;
+  const { count, intervalMs } = recording.density(...range);
 
   return (
     <section className="graph" aria-label="Graph">
@@ -163,6 +194,7 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
             </button>
           ))}
         </div>
+        {zoom && <button onClick={() => setZoom(null)}>{isLive ? 'Back to live' : 'Reset zoom'}</button>}
         <button aria-pressed={measuring} onClick={() => { setMeasuring(!measuring); setMarks([]); }}>Measure</button>
         <div className="toggles">
           {CHANNELS.map(({ key, label, dash }) => (
@@ -183,12 +215,15 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
         <thead><tr><th scope="col">{zoom ? 'Zoomed range' : 'Visible range'}</th><th scope="col">Min</th><th scope="col">Average</th><th scope="col">Max</th></tr></thead>
         <tbody>
           {CHANNELS.map(({ key, label, unit }) => {
-            const s = recording.stats(key, from * 1000, to * 1000);
+            const s = recording.stats(key, ...range);
             const show = (v?: number) => (v === undefined ? '–' : `${v.toFixed(3)} ${unit}`);
             return <tr key={key} className={key}><th scope="row">{label}</th><td>{show(s?.min)}</td><td>{show(s?.mean)}</td><td>{show(s?.max)}</td></tr>;
           })}
         </tbody>
       </table>
+      {intervalMs !== null && (
+        <p className="note">{count} readings, one about every {(intervalMs / 1000).toFixed(1)} s. A shorter spike can be missed or look lower than it was.</p>
+      )}
     </section>
   );
 }
@@ -198,17 +233,19 @@ function Measurement({ recording, marks }: { recording: Recording; marks: number
   const [a, b] = marks.map((mark) => recording.indexAt(mark)) as [number, number];
   if (a < 0) return null;
   const part = recording.slice(recording.time[a]!, recording.time[b]!);
+  const mean = part.stats('current')?.mean ?? 0;
   const change = (channel: Channel) => {
     const value = recording[channel][b]! - recording[channel][a]!;
     return `${value < 0 ? '−' : '+'}${Math.abs(value).toFixed(3)}`;
   };
   return (
     <dl className="measurement" role="status">
-      <div><dt>A to B</dt><dd>{((recording.time[b]! - recording.time[a]!) / 1000).toFixed(2)} s</dd></div>
-      <div><dt>Voltage</dt><dd>{change('voltage')} V</dd></div>
-      <div><dt>Current</dt><dd>{change('current')} A</dd></div>
-      <div><dt>Charge</dt><dd>{(part.ampHours * 1000).toFixed(3)} mAh</dd></div>
-      <div><dt>Energy</dt><dd>{(part.wattHours * 1000).toFixed(3)} mWh</dd></div>
+      <div><dt>A to B</dt><dd>{duration(recording.time[b]! - recording.time[a]!)}</dd></div>
+      <div><dt>Voltage change</dt><dd>{change('voltage')} V</dd></div>
+      <div><dt>Current change</dt><dd>{change('current')} A</dd></div>
+      <div><dt>Average current</dt><dd>{mean.toFixed(3)} A</dd></div>
+      <div><dt>Charge</dt><dd>{charge(part.ampHours)}</dd></div>
+      <div><dt>Energy</dt><dd>{energy(part.wattHours)}</dd></div>
     </dl>
   );
 }

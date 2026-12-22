@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CHEMISTRIES, planCharge, type ChargePlan, type ChargeSettings, type Chemistry } from '@wattever/core';
 import { Num } from './AutomatePanel';
+import { charge, elapsed } from './format';
 import { cancelJob, editBattery, startCharge, useApp } from './store';
 
 export function BatteryPanel({ onInfo }: { onInfo: () => void }) {
@@ -38,11 +39,11 @@ export function BatteryPanel({ onInfo }: { onInfo: () => void }) {
         {plan && (
           <dl>
             <div><dt>Charge voltage</dt><dd>{plan.voltage.toFixed(2)} V</dd></div>
-            <div><dt>Current</dt><dd>{plan.current.toFixed(2)} A</dd></div>
-            <div><dt>Finishes at</dt><dd>{plan.cutoffAmps === null ? 'Time limit' : `${(plan.cutoffAmps * 1000).toFixed(0)} mA`}</dd></div>
+            <div><dt>Charge current</dt><dd>{plan.current.toFixed(2)} A</dd></div>
+            <div><dt>Full when current falls to</dt><dd>{plan.cutoffAmps === null ? 'Not used, stops on time' : `${(plan.cutoffAmps * 1000).toFixed(0)} mA`}</dd></div>
             <div><dt>Time limit</dt><dd>{(plan.maxSeconds / 3600).toFixed(1)} h</dd></div>
-            <div><dt>Charge limit</dt><dd>{plan.maxAmpHours.toFixed(2)} Ah</dd></div>
-            <div><dt>Refuses below</dt><dd>{plan.minPackVolts.toFixed(2)} V</dd></div>
+            <div><dt>Capacity limit</dt><dd>{plan.maxAmpHours.toFixed(2)} Ah</dd></div>
+            <div><dt>Won’t start below</dt><dd>{plan.minPackVolts.toFixed(2)} V</dd></div>
           </dl>
         )}
         <div className="warning">
@@ -55,7 +56,7 @@ export function BatteryPanel({ onInfo }: { onInfo: () => void }) {
         {running ? (
           <>
             <p>{{ checking: 'Checking the battery', charging: 'Charging at constant current', 'topping up': 'Topping up at constant voltage' }[running.phase]}: {s?.voltage.toFixed(3)} V, {s?.current.toFixed(3)} A</p>
-            <p>{Math.floor((Date.now() - running.startedAt) / 60_000)} min, {Math.max(0, ((s?.ampHours ?? 0) - running.startAh) * 1000).toFixed(1)} mAh delivered</p>
+            <p>{elapsed(Date.now() - running.startedAt)} so far, {charge(Math.max(0, (s?.ampHours ?? 0) - running.startAh))} delivered</p>
             <p className="sr-only" role="status">{running.phase}</p>
             <button className="danger big" onClick={cancelJob}>Stop charging</button>
           </>

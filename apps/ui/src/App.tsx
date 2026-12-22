@@ -7,6 +7,7 @@ import { Graph } from './Graph';
 import { InfoPanel } from './InfoPanel';
 import { getGuard, isBatteryNoteRead, markBatteryNoteRead, setGuard, setSound, soundOn } from './preferences';
 import { answerPhone } from './sharing';
+import { charge, elapsed, energy, wattDigits, watts } from './format';
 import { setTheme, useTheme, type Theme } from './theme';
 import { SharePanel } from './SharePanel';
 import { isDesktopApp } from './platform';
@@ -159,7 +160,7 @@ const tripText = (s: Snapshot) => {
   const limit = { OVP: `${s.protections.ovp.toFixed(1)} V`, OCP: `${s.protections.ocp.toFixed(2)} A`, OPP: `${s.protections.opp.toFixed(0)} W`, OTP: `${s.protections.otp.toFixed(0)} °C`, LVP: `${s.protections.lvp.toFixed(1)} V` }[s.protection as string];
   return `${TRIPS[s.protection]} protection tripped${limit ? ` (limit ${limit})` : ''}. The output is off.`;
 };
-const modeName = (s: Snapshot) => (s.mode === 'CC' ? 'Constant current' : 'Constant voltage');
+const modeName = (s: Snapshot) => (s.mode === 'CC' ? 'Current limit reached, voltage lowered' : 'Constant voltage');
 /** Only what changes rarely: readings change twice a second and would never stop talking. */
 const spoken = (s: Snapshot) => (s.output ? `Output on. ${modeName(s)}` : 'Output off');
 
@@ -169,7 +170,7 @@ function Strip({ s, compactOnly }: { s: Snapshot; compactOnly: boolean }) {
   return (
     <div className={`strip ${tripped ? 'tripped' : s.output ? `on ${s.mode}` : ''} ${compactOnly ? 'compact-only' : ''}`}>
       <strong>{tripped ? `${s.protection} tripped` : s.output ? `On · ${s.mode}` : 'Output off'}</strong>
-      <span className="strip-values">{s.voltage.toFixed(3)} V&ensp;{s.current.toFixed(3)} A&ensp;{s.power.toFixed(2)} W</span>
+      <span className="strip-values">{s.voltage.toFixed(3)} V&ensp;{s.current.toFixed(3)} A&ensp;{watts(s.power)}</span>
       {s.output && <button onClick={() => void turnOff()}>Turn off</button>}
     </div>
   );
@@ -193,7 +194,7 @@ function Bench({ s, onClose }: { s: Snapshot; onClose: () => void }) {
       <section className="readouts" aria-label="Readings">
         <Readout kind="voltage" value={s.voltage} unit="V" digits={3} />
         <Readout kind="current" value={s.current} unit="A" digits={3} />
-        <Readout kind="power" value={s.power} unit="W" digits={2} />
+        <Readout kind="power" value={s.power} unit="W" digits={wattDigits(s.power)} />
       </section>
       {error && <p className="hint" role="alert">{error}</p>}
       <div className="bench-actions">
@@ -243,12 +244,6 @@ function Readout({ kind, value, unit, digits }: { kind: string; value: number; u
   return <div className={`readout ${kind}`} role="group" aria-label={kind}><b>{value.toFixed(digits)}</b><span>{unit}</span></div>;
 }
 
-const clockTime = (ms: number) => {
-  const seconds = Math.max(0, Math.floor(ms / 1000));
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return seconds < 3600 ? `${Math.floor(seconds / 60)}:${pad(seconds % 60)}` : `${Math.floor(seconds / 3600)}:${pad(Math.floor(seconds / 60) % 60)}:${pad(seconds % 60)}`;
-};
-
 function Control({ s, onBench }: { s: Snapshot; onBench: () => void }) {
   const app = useApp();
   return (
@@ -256,7 +251,7 @@ function Control({ s, onBench }: { s: Snapshot; onBench: () => void }) {
       <section className="readouts" aria-label="Readings">
         <Readout kind="voltage" value={s.voltage} unit="V" digits={3} />
         <Readout kind="current" value={s.current} unit="A" digits={3} />
-        <Readout kind="power" value={s.power} unit="W" digits={2} />
+        <Readout kind="power" value={s.power} unit="W" digits={wattDigits(s.power)} />
       </section>
 
       <aside>
@@ -272,12 +267,13 @@ function Control({ s, onBench }: { s: Snapshot; onBench: () => void }) {
             </button>
           ))}
         </div>
+        {s.output && <p className="note">The output is on, so a preset applies to your load at once.</p>}
         <dl>
           <div><dt>Trips above</dt><dd>{+s.protections.ovp.toFixed(2)} V, {+s.protections.ocp.toFixed(2)} A</dd></div>
-          <div><dt>Input</dt><dd>{s.inputVoltage.toFixed(2)} V</dd></div>
-          <div><dt>Temperature</dt><dd>{s.temperature.toFixed(1)} °C</dd></div>
-          <div><dt>Charge</dt><dd>{(s.ampHours * 1000).toFixed(2)} mAh</dd></div>
-          <div><dt>Energy</dt><dd>{s.wattHours.toFixed(4)} Wh</dd></div>
+          <div><dt>Input voltage</dt><dd>{s.inputVoltage.toFixed(2)} V</dd></div>
+          <div><dt>Supply temperature</dt><dd>{s.temperature.toFixed(1)} °C</dd></div>
+          <div><dt>Charge counted</dt><dd>{s.metering ? charge(s.ampHours) : 'Off in Settings'}</dd></div>
+          <div><dt>Energy counted</dt><dd>{s.metering ? energy(s.wattHours) : 'Off in Settings'}</dd></div>
         </dl>
         {app.simulated && <SimulatedLoadPicker />}
       </aside>
@@ -286,7 +282,7 @@ function Control({ s, onBench }: { s: Snapshot; onBench: () => void }) {
         <Graph recording={live} tick={app.tick} isLive />
         <div className="toolbar">
           <button className={app.recordingSince ? 'danger' : 'primary'} onClick={() => (app.recordingSince ? void stopRecording() : startRecording())}>
-            {app.recordingSince ? `Stop and save ${clockTime(Date.now() - app.recordingSince)}` : 'Record'}
+            {app.recordingSince ? `Stop and save ${elapsed(Date.now() - app.recordingSince)}` : 'Record'}
           </button>
           <button onClick={() => exportRecording('wattever-live', live, 'csv')}>Export CSV</button>
           <button onClick={clearGraph}>Clear graph</button>
