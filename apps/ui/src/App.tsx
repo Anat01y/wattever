@@ -163,7 +163,7 @@ const spoken = (s: Snapshot) => (s.output ? `Output on. ${modeName(s)}` : 'Outpu
 function Strip({ s, compactOnly }: { s: Snapshot; compactOnly: boolean }) {
   const tripped = s.protection !== 'none';
   return (
-    <div className={`strip ${tripped ? 'tripped' : s.output ? 'on' : ''} ${compactOnly ? 'compact-only' : ''}`}>
+    <div className={`strip ${tripped ? 'tripped' : s.output ? `on ${s.mode}` : ''} ${compactOnly ? 'compact-only' : ''}`}>
       <strong>{tripped ? `${s.protection} tripped` : s.output ? `On · ${s.mode}` : 'Output off'}</strong>
       <span className="strip-values">{s.voltage.toFixed(3)} V&ensp;{s.current.toFixed(3)} A&ensp;{s.power.toFixed(2)} W</span>
       {s.output && <button onClick={() => void turnOff()}>Turn off</button>}

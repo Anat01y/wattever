@@ -41,3 +41,17 @@ it('turns phones away when no supply is connected', async () => {
   expect(shell.calls).toContain('remote_kick');
   expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ phones: 0 }));
 });
+
+it('asks before a new phone joins, and stops asking once answered or gone', async () => {
+  const onChange = vi.fn();
+  await startSharing(() => device, options, onChange);
+  const asking = () => onChange.mock.lastCall![0].asking.map((a: { id: number }) => a.id);
+  shell.emit({ kind: 'asking', id: 1, address: '10.0.0.5' });
+  shell.emit({ kind: 'asking', id: 2, address: '10.0.0.6' });
+  expect(asking()).toEqual([1, 2]);
+  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ phones: 0 }));
+  shell.emit({ kind: 'left', id: 1 });
+  shell.emit({ kind: 'joined', id: 2 });
+  expect(asking()).toEqual([]);
+  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ phones: 1 }));
+});

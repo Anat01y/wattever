@@ -72,6 +72,7 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
           ctx.save();
           ctx.strokeStyle = ctx.fillStyle = color('--ink');
           ctx.lineWidth = 2 * devicePixelRatio;
+          ctx.setLineDash([]);
           ctx.font = `700 ${13 * devicePixelRatio}px Figtree Variable, sans-serif`;
           latest.current.marks.forEach((mark, i) => {
             const x = u.valToPos(mark / 1000, 'x', true);
@@ -134,7 +135,10 @@ export function Graph({ recording, tick, isLive }: { recording: Recording; tick:
     // Three axes would leave a phone no room for the graph. Hide lines to choose another axis.
     const first = CHANNELS.findIndex(({ key }) => !hidden.has(key));
     chart.axes.forEach((axis, i) => { if (i > 0) axis.show = narrow ? i - 1 === first : !hidden.has(CHANNELS[i - 1]!.key); });
-    chart.setSize({ width: chart.width, height: chart.height });
+    // uPlot only gives the hidden axes' space back when the size really changes.
+    const { width, height } = chart;
+    chart.setSize({ width: width - 1, height });
+    chart.setSize({ width, height });
   }, [hidden, dark, narrow]);
 
   const newest = (recording.time.at(-1) ?? Date.now()) / 1000;
