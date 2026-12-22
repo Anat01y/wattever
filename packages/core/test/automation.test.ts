@@ -63,8 +63,8 @@ describe('programs', () => {
   });
 
   it.each([
-    ['a stop condition', { currentAbove: 0.4 }, undefined, /Current limit/],
-    ['time', { seconds: 10 }, undefined, /Time limit/],
+    ['a stop condition', { currentAbove: 0.4 }, undefined, /Current went above 0.4 A/],
+    ['time', { seconds: 10 }, undefined, /Total time reached/],
   ])('ends with the output off on %s', async (_n, stop, _x, detail) => {
     const { supply, device, clock, signal } = await rig(resistor);
     const outcome = await runProgram(device, program({

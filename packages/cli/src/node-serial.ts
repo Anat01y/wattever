@@ -20,7 +20,12 @@ export class NodeSerialTransport implements Transport {
   open(handlers: TransportHandlers): Promise<void> {
     this.closing = false;
     return new Promise((resolve, reject) => {
-      const port = new SerialPort({ path: this.label, baudRate: 115200 }, (error) => (error ? reject(error) : resolve()));
+      const port = new SerialPort({ path: this.label, baudRate: 115200 }, (error) => {
+        if (!error) return resolve();
+        // A write to a port that never opened waits forever, so the caller would never see this error.
+        this.port = null;
+        reject(error);
+      });
       port.on('data', (bytes: Buffer) => handlers.onData(new Uint8Array(bytes)));
       port.on('error', (error) => handlers.onLost(error.message));
       port.on('close', () => {

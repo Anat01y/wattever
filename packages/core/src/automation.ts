@@ -183,12 +183,12 @@ export async function runProgram(
     const s = healthy();
     const { stop } = program;
     const hit = (limit: number | undefined, met: (limit: number) => boolean) => limit !== undefined && met(limit);
-    if (hit(stop.seconds, (l) => elapsed() >= l)) throw new Stop('Time limit reached');
-    if (hit(stop.voltageAbove, (l) => s.voltage > l)) throw new Stop('Voltage limit reached');
-    if (hit(stop.currentAbove, (l) => s.current > l)) throw new Stop('Current limit reached');
-    if (hit(stop.temperatureAbove, (l) => s.temperature > l)) throw new Stop('Temperature limit reached');
-    if (hit(stop.ampHours, (l) => s.ampHours - startAh >= l)) throw new Stop('Charge limit reached');
-    if (commandedOn && elapsed() > 2 && hit(stop.currentBelow, (l) => s.current < l)) throw new Stop('Current fell below the limit');
+    if (hit(stop.seconds, (l) => elapsed() >= l)) throw new Stop('Total time reached');
+    if (hit(stop.voltageAbove, (l) => s.voltage > l)) throw new Stop(`Voltage went above ${stop.voltageAbove} V`);
+    if (hit(stop.currentAbove, (l) => s.current > l)) throw new Stop(`Current went above ${stop.currentAbove} A`);
+    if (hit(stop.temperatureAbove, (l) => s.temperature > l)) throw new Stop(`Supply temperature went above ${stop.temperatureAbove} °C`);
+    if (hit(stop.ampHours, (l) => s.ampHours - startAh >= l)) throw new Stop(`${stop.ampHours} Ah delivered`);
+    if (commandedOn && elapsed() > 2 && hit(stop.currentBelow, (l) => s.current < l)) throw new Stop(`Current fell below ${stop.currentBelow} A`);
     options.onProgress?.({ ...position, elapsedSeconds: elapsed() });
   };
   const waitUntil = async (deadline: number) => {
