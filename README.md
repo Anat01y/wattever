@@ -21,7 +21,7 @@ Unofficial open-source software. Not affiliated with or endorsed by FNIRSI.
 |---|---|
 | Chrome, Edge, or Firefox 151+ on a computer | Web app, directly over USB. Works offline after the first visit |
 | macOS, Windows, Linux | [Desktop app](https://github.com/Anat01y/wattever/releases), directly over USB |
-| Android | App or Chrome, over a USB-C data adapter. Runs on a real phone; the USB connection is not yet tested |
+| Android | App or Chrome, over a USB-C data adapter. Tested on an Android 11 phone |
 | iPhone, iPad | Remote control through the desktop app over Wi-Fi. Each phone needs a code and your approval on the computer. Apple does not allow direct USB access, except through a custom driver on iPads with an M-series chip, which WattEver does not have |
 
 Use the supply's **micro-USB** port for data. Its USB-C port only supplies power.
@@ -37,7 +37,7 @@ The Mac app is not notarized, so macOS warns the first time: open System Setting
 - The web app shares its address (`anat01y.github.io`) with the author's other GitHub Pages, so they could use its stored data and USB permission. The desktop app does not have this limit.
 
 ## What has been tested
-Tested on a DPS-150P (hardware V1.0, firmware V1.6) with **no load**, from the web app in Chrome, the macOS app and the command line: connection, settings, output voltage from 1 to 12 V, telemetry, automation and front-panel mode. The phone remote was tested over Wi-Fi with the macOS app, an Android phone (Android 11, Chrome) and an iPad (iPadOS 17, Safari), not yet on an iPhone. The Android app was tested on the same phone with the simulator, not yet with a supply on its USB port. The Windows and Linux apps are built automatically and have not been run with a supply. Current readings, constant-current mode, protection trips and battery charging have so far been tested **only in the simulator**. Reports from real loads are welcome.
+Tested on a DPS-150P (hardware V1.0, firmware V1.6) with **no load**, from the web app in Chrome, the macOS app and the command line: connection, settings, output voltage from 1 to 12 V, telemetry, automation and front-panel mode. The phone remote was tested over Wi-Fi with the macOS app, an Android phone (Android 11, Chrome) and an iPad (iPadOS 17, Safari), not yet on an iPhone. The Android app was tested on the same phone with the supply on its USB port, including pulling the cable with the output on. The Windows and Linux apps are built automatically and have not been run with a supply. Current readings, constant-current mode, protection trips and battery charging have so far been tested **only in the simulator**. Reports from real loads are welcome.
 
 ## Development
 ```sh
