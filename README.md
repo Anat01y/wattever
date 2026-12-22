@@ -33,7 +33,7 @@ The Mac app is not notarized, so macOS warns the first time: open System Setting
 - WattEver refuses out-of-range values, because the supply itself accepts them.
 
 ## What has been tested
-Tested on a DPS-150P (hardware V1.0, firmware V1.6) with **no load**: connection, settings, output voltage from 1 to 12 V, telemetry and automation. Current readings, constant-current mode, protection trips and battery charging have so far been tested **only in the simulator**. Reports from real loads are welcome.
+Tested on a DPS-150P (hardware V1.0, firmware V1.6) with **no load**, from the web app in Chrome, the macOS app and the command line: connection, settings, output voltage from 1 to 12 V, telemetry, automation and front-panel mode. The phone remote was tested in a browser on the same computer, not yet on an iPhone. The Android app was tested in an emulator without USB. The Windows and Linux apps are built automatically and have not been run with a supply. Current readings, constant-current mode, protection trips and battery charging have so far been tested **only in the simulator**. Reports from real loads are welcome.
 
 ## Development
 ```sh
