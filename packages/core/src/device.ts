@@ -30,6 +30,8 @@ export interface DeviceState {
   status: ConnectionStatus;
   info: DeviceInfo | null;
   snapshot: Snapshot | null;
+  /** True when sessions are opened only briefly, so the front panel stays usable. */
+  panelMode: boolean;
   /** Set when the link dropped unexpectedly. The output may still be on. */
   lostReason: string | null;
 }
@@ -46,6 +48,8 @@ export interface DeviceOptions {
   gapMs?: number;
   replyTimeoutMs?: number;
   pollMs?: number;
+  /** Time between readings in panel mode. */
+  panelPollMs?: number;
 }
 
 export class TripLatchedError extends Error {
@@ -67,7 +71,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 const near = (a: number, b: number) => Math.abs(a - b) < 0.002;
 
 export class Dps150 {
-  state: DeviceState = { status: 'disconnected', info: null, snapshot: null, lostReason: null };
+  state: DeviceState = { status: 'disconnected', info: null, snapshot: null, panelMode: false, lostReason: null };
 
   private readonly parser = new FrameParser();
   private readonly waiters = new Map<number, (frame: Frame) => void>();
@@ -78,11 +82,14 @@ export class Dps150 {
   private readonly gapMs: number;
   private readonly replyTimeoutMs: number;
   private readonly pollMs: number;
+  private readonly panelPollMs: number;
+  private sessionOpen = false;
 
   constructor(readonly transport: Transport, options: DeviceOptions = {}) {
     this.gapMs = options.gapMs ?? 50;
     this.replyTimeoutMs = options.replyTimeoutMs ?? 700;
     this.pollMs = options.pollMs ?? 1000;
+    this.panelPollMs = options.panelPollMs ?? 2000;
   }
 
   onState(listener: (state: DeviceState) => void): () => void {
@@ -99,13 +106,13 @@ export class Dps150 {
   async connect(): Promise<void> {
     if (this.state.status !== 'disconnected') throw new Error('Already connected');
     this.parser.reset();
-    this.update({ status: 'connecting', info: null, snapshot: null, lostReason: null });
+    this.sessionOpen = false;
+    this.update({ status: 'connecting', info: null, snapshot: null, panelMode: false, lostReason: null });
     try {
       await this.transport.open({
         onData: (bytes) => this.receive(bytes),
         onLost: (reason) => this.lost(reason),
       });
-      await this.enqueue(() => this.send(sessionFrame(true)));
       const model = readText((await this.read(Reg.Model)).data);
       if (!model.startsWith('DPS-150')) {
         throw new Error(`Unsupported device: ${model || 'unknown model'}`);
@@ -130,9 +137,22 @@ export class Dps150 {
     await this.release();
   }
 
+  /**
+   * The front panel is locked while a session is open. Panel mode opens one only for each
+   * exchange, at the cost of a reading every couple of seconds instead of two a second.
+   */
+  async setPanelMode(on: boolean): Promise<void> {
+    if (this.state.status !== 'connected') throw new Error('Not connected');
+    this.update({ panelMode: on });
+    await this.refresh();
+    this.schedulePoll();
+  }
+
   async refresh(): Promise<Snapshot> {
     const snapshot = decodeSnapshot((await this.read(Reg.All)).data);
     this.update({ snapshot });
+    // The supply pushes readings only during a session, so panel mode samples snapshots.
+    if (this.state.panelMode) this.emitSample(snapshot.voltage, snapshot.current, snapshot.power);
     return snapshot;
   }
 
@@ -233,10 +253,30 @@ export class Dps150 {
   private enqueue<T>(job: () => Promise<T>): Promise<T> {
     const run = this.queue.then(() => {
       if (this.state.status === 'disconnected') throw new Error('Not connected');
-      return job();
+      return this.inSession(job);
     });
     this.queue = run.catch(() => undefined);
     return run;
+  }
+
+  private async inSession<T>(job: () => Promise<T>): Promise<T> {
+    if (!this.sessionOpen) {
+      await this.send(sessionFrame(true));
+      this.sessionOpen = true;
+    }
+    try {
+      return await job();
+    } finally {
+      if (this.state.panelMode && this.state.status === 'connected') {
+        this.sessionOpen = false;
+        await this.send(sessionFrame(false));
+      }
+    }
+  }
+
+  private emitSample(voltage: number, current: number, power: number): void {
+    const sample = { time: Date.now(), voltage, current, power };
+    for (const listener of this.sampleListeners) listener(sample);
   }
 
   private async send(bytes: Uint8Array): Promise<void> {
@@ -259,8 +299,7 @@ export class Dps150 {
     if (reg === Reg.Measured && data.length >= 12) {
       const [voltage, amps, power] = [readFloat(data, 0), readFloat(data, 4), readFloat(data, 8)];
       patch({ voltage, current: amps, power });
-      const sample = { time: Date.now(), voltage, current: amps, power };
-      for (const listener of this.sampleListeners) listener(sample);
+      if (!this.state.panelMode) this.emitSample(voltage, amps, power);
     } else if (data.length === 4) {
       const value = readFloat(data);
       if (reg === Reg.InputVoltage) patch({ inputVoltage: value });
@@ -277,6 +316,7 @@ export class Dps150 {
   }
 
   private schedulePoll(): void {
+    this.stopPolling();
     this.pollTimer = setTimeout(async () => {
       try {
         await this.refresh();
@@ -288,7 +328,7 @@ export class Dps150 {
         return;
       }
       if (this.state.status === 'connected') this.schedulePoll();
-    }, this.pollMs);
+    }, this.state.panelMode ? this.panelPollMs : this.pollMs);
   }
 
   private assertStillConnecting(): void {

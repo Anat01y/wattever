@@ -5,13 +5,15 @@ import {
 } from '@wattever/core';
 import { isTauri } from '@tauri-apps/api/core';
 import { saveRecording } from './history';
+import { isAndroidApp, isDesktopApp } from './platform';
 import { startSharing, type Sharing } from './sharing';
+import { AndroidSerialTransport } from './transports/android-serial';
 import { RemoteTransport, isRemote } from './transports/remote';
 import { TauriSerialTransport } from './transports/tauri-serial';
 import { WebSerialTransport } from './transports/web-serial';
 import { WebUsbTransport } from './transports/web-usb';
 
-const IDLE: DeviceState = { status: 'disconnected', info: null, snapshot: null, lostReason: null };
+const IDLE: DeviceState = { status: 'disconnected', info: null, snapshot: null, panelMode: false, lostReason: null };
 
 export type Job =
   | { kind: 'program'; step: number; cycle: number; elapsedSeconds: number }
@@ -103,10 +105,11 @@ async function connect(transport: Transport, simulated: boolean): Promise<void> 
 async function chooseUsb(): Promise<Transport> {
   if (usbSupport === 'serial') return WebSerialTransport.choose();
   if (usbSupport === 'usb') return WebUsbTransport.choose();
-  const ports = await TauriSerialTransport.ports();
+  const Native = isAndroidApp ? AndroidSerialTransport : TauriSerialTransport;
+  const ports = await Native.ports();
   if (!ports.length) throw new Error('No supply found. Check that a data cable is in the micro-USB port.');
   if (ports.length > 1) throw new Error('More than one supply is connected. Unplug the others and try again.');
-  return new TauriSerialTransport(ports[0]!);
+  return new Native(ports[0]!);
 }
 
 export async function connectUsb(): Promise<void> {
@@ -168,7 +171,7 @@ async function quitApp(): Promise<void> {
   await getCurrentWindow().destroy();
 }
 
-if (isTauri()) {
+if (isDesktopApp) {
   void import('@tauri-apps/api/window').then(({ getCurrentWindow }) =>
     getCurrentWindow().onCloseRequested(async (event) => {
       if (state.device.status !== 'connected') return;
@@ -199,9 +202,16 @@ function startJob(first: Job, work: (device: Dps150, signal: AbortSignal) => Pro
   abort = controller;
   set({ job: first, error: null, notice: null });
   if (!recording) startRecording();
-  jobDone = work(target, controller.signal)
+  // A sleeping screen can suspend the page, and with it the checks that end the job.
+  const awake = navigator.wakeLock?.request('screen').catch(() => null);
+  const panelMode = target.state.panelMode; // Jobs need the fast readings.
+  jobDone = (panelMode ? target.setPanelMode(false) : Promise.resolve())
+    .then(() => work(target, controller.signal))
     .then((notice) => set({ job: null, notice }), (error: unknown) => set({ job: null, error: message(error) }))
-    .then(stopRecording);
+    .then(stopRecording)
+    .then(() => (panelMode && target.state.status === 'connected' ? target.setPanelMode(true) : undefined))
+    .catch((error: unknown) => set({ error: message(error) }))
+    .finally(() => void awake?.then((lock) => lock?.release()));
   return jobDone;
 }
 

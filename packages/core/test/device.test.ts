@@ -85,6 +85,24 @@ describe('Dps150', () => {
     expect(supply.output).toBe(false);
   });
 
+  it('unlocks the front panel between exchanges in panel mode', async () => {
+    const { supply, device } = await connected({ kind: 'resistor', ohms: 10 });
+    const sessionIsOpen = () => supply.received.findLast((f) => f.cmd === Cmd.Session)!.data[0] === 1;
+    expect(sessionIsOpen()).toBe(true);
+    await device.setPanelMode(true);
+    const samples: number[] = [];
+    device.onSample((s) => samples.push(s.voltage));
+    await device.setOutput(true);
+    await device.setVoltage(7);
+    expect(sessionIsOpen()).toBe(false);
+    expect(supply.output).toBe(true); // Closing a session leaves the output alone.
+    await device.refresh();
+    expect(samples.at(-1)).toBe(7);
+    await device.setPanelMode(false);
+    await device.refresh();
+    expect(sessionIsOpen()).toBe(true);
+  });
+
   it('reports a pulled cable and rejects later commands', async () => {
     const { supply, device } = await connected();
     supply.unplug();

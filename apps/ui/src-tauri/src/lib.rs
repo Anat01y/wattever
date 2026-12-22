@@ -5,7 +5,9 @@ mod serial;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init());
     #[cfg(desktop)]
     let builder = builder
         .manage(serial::Serial::default())
@@ -21,6 +23,10 @@ pub fn run() {
             remote::remote_send,
             remote::remote_kick,
         ]);
+    #[cfg(target_os = "android")]
+    let builder = builder
+        .plugin(tauri_plugin_serialplugin::init())
+        .invoke_handler(tauri::generate_handler![save_text]);
     #[cfg(target_os = "macos")]
     let builder = builder.menu(mac_menu).on_menu_event(|app, event| {
         use tauri::Manager;
@@ -36,14 +42,21 @@ pub fn run() {
 }
 
 /// Asks where to save, then writes the file. Cancelling is not an error.
-#[cfg(desktop)]
 #[tauri::command(async)]
 fn save_text(app: tauri::AppHandle, name: String, content: String) -> Result<(), String> {
+    use std::io::Write;
     use tauri_plugin_dialog::DialogExt;
+    use tauri_plugin_fs::{FsExt, OpenOptions};
     let Some(path) = app.dialog().file().set_file_name(name).blocking_save_file() else {
         return Ok(());
     };
-    std::fs::write(path.into_path().map_err(|e| e.to_string())?, content).map_err(|e| format!("Could not save: {e}"))
+    // Through the fs plugin, because Android returns a content URI and not a file path.
+    let mut options = OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    app.fs()
+        .open(path, options)
+        .and_then(|mut file| file.write_all(content.as_bytes()))
+        .map_err(|e| format!("Could not save: {e}"))
 }
 
 /// The stock Quit item ends the process without a close request, which would skip the

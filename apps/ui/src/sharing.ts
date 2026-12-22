@@ -15,10 +15,13 @@ export async function startSharing(
   const phones = new Map<number, SharedSupply>();
   let info: { url: string; code: string } | null = null;
   let locked = false;
+  let ended = false;
   const changed = () => info && onChange({ ...info, phones: phones.size, locked });
 
   const events = new Channel<RemoteEvent>();
   events.onmessage = (event) => {
+    // Phones report leaving after the server stops. Acting on that would show sharing as still on.
+    if (ended) return;
     if (event.kind === 'locked') locked = true;
     else if (event.kind === 'data') return phones.get(event.id)?.receive(Uint8Array.from(event.bytes));
     else if (event.kind === 'left') {
@@ -36,6 +39,7 @@ export async function startSharing(
   info = await invoke<{ url: string; code: string }>('remote_start', { events });
   changed();
   return async () => {
+    ended = true;
     for (const phone of phones.values()) phone.close();
     phones.clear();
     await invoke('remote_stop');

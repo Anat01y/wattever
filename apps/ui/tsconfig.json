@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "jsx": "react-jsx", "types": ["vite/client", "w3c-web-serial", "w3c-web-usb"] },
-  "include": ["src"]
+  "include": ["src", "test"]
 }

@@ -105,7 +105,7 @@ export function AutomatePanel() {
         {!connected && <p className="note">Connect a supply or the simulator on the Control tab first.</p>}
         {problem && <p className="hint" role="status">{problem}</p>}
         {running && <p role="status">Step {running.step + 1} of {program.steps.length}, cycle {running.cycle + 1} of {program.repeat}, {Math.floor(running.elapsedSeconds)} s</p>}
-        <p className="note">The output turns off when a program ends, stops or fails. If this app closes or the cable is pulled, the supply keeps running at its last setting, so don’t leave a risky load unattended.</p>
+        <p className="note">The output turns off when a program ends, stops or fails. Keep this app open and in front: if it closes, is suspended or the cable is pulled, the supply keeps running at its last setting, so don’t leave a risky load unattended.</p>
         <div key={version} className="stack">
           <Num label="Repeat" value={program.repeat} onChange={(v) => setProgram({ ...program, repeat: v ?? NaN })} />
           <h2>Stop early when</h2>

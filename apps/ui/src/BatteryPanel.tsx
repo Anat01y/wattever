@@ -45,7 +45,7 @@ export function BatteryPanel() {
           </dl>
         )}
         <div className="warning">
-          <p><strong>Stay with a charging battery.</strong> This app can’t see cell temperature or balance cells. If it closes or the cable is pulled, the supply keeps charging with no cutoff. Use packs with a protection circuit.</p>
+          <p><strong>Stay with a charging battery.</strong> This app can’t see cell temperature or balance cells. Keep it open and in front: if it closes, is suspended or the cable is pulled, the supply keeps charging with no cutoff. Use packs with a protection circuit.</p>
         </div>
         {running ? (
           <>

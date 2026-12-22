@@ -5,7 +5,7 @@ import { BatteryPanel } from './BatteryPanel';
 import { Dialog, NumberField } from './controls';
 import { Graph } from './Graph';
 import { SharePanel } from './SharePanel';
-import { isTauri } from '@tauri-apps/api/core';
+import { isDesktopApp } from './platform';
 import { isRemote } from './transports/remote';
 import { HistoryPanel, exportRecording } from './HistoryPanel';
 import {
@@ -135,7 +135,7 @@ function Welcome({ connecting }: { connecting: boolean }) {
         <button disabled={connecting} onClick={() => void connectSimulator()}>Try the simulator</button>
       </div>
       {!usbSupport && <p className="note">This browser can’t reach USB devices. Use Chrome, Edge or Firefox on a computer, or try the simulator here.</p>}
-      <p className="note">Use the micro-USB data port; the USB-C port only supplies power. The front panel locks while connected.</p>
+      <p className="note">Use the micro-USB data port; the USB-C port only supplies power. The front panel locks while connected; you can change that in Settings.</p>
       <p className="note">Unofficial, open-source software. Not affiliated with FNIRSI.</p>
     </div>
   );
@@ -213,6 +213,7 @@ function SimulatedLoadPicker() {
 }
 
 function Settings({ s }: { s: Snapshot }) {
+  const { panelMode } = useApp().device;
   return (
     <div className="settings">
       <section>
@@ -236,8 +237,11 @@ function Settings({ s }: { s: Snapshot }) {
         <NumberField label="Brightness" unit="" digits={0} step={1} value={s.brightness} min={0} max={10} onCommit={(v) => run((d) => d.setBrightness(Math.round(v)))} />
         <NumberField label="Volume" unit="" digits={0} step={1} value={s.volume} min={0} max={10} onCommit={(v) => run((d) => d.setVolume(Math.round(v)))} />
         <label className="check"><input type="checkbox" checked={s.metering} onChange={(e) => { const on = e.target.checked; void run((d) => d.setMetering(on)); }} /> Count charge and energy</label>
+        {!isRemote && (
+          <label className="check"><input type="checkbox" checked={panelMode} onChange={(e) => { const on = e.target.checked; void run((d) => d.setPanelMode(on)); }} /> Keep the front panel usable (a reading every 2 s)</label>
+        )}
       </section>
-      {isTauri() && <SharePanel />}
+      {isDesktopApp && <SharePanel />}
     </div>
   );
 }

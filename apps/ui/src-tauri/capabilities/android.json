@@ -1,0 +1,16 @@
+{
+  "identifier": "android-serial",
+  "platforms": ["android"],
+  "windows": ["main"],
+  "permissions": [
+    "serialplugin:allow-available-ports",
+    "serialplugin:allow-open",
+    "serialplugin:allow-close",
+    "serialplugin:allow-cancel-read",
+    "serialplugin:allow-watch",
+    "serialplugin:allow-unwatch",
+    "serialplugin:allow-write-binary",
+    "serialplugin:allow-capabilities",
+    "serialplugin:allow-get-log-level"
+  ]
+}
