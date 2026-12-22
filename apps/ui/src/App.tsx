@@ -236,6 +236,7 @@ function Welcome({ connecting }: { connecting: boolean }) {
       <p className="note">Use the micro-USB data port; the USB-C port only supplies power. The front panel locks while connected; you can change that in Settings.</p>
       <p className="note">Connecting a battery to the output? Read the Safety page first.</p>
       <p className="note">Unofficial, open-source software. Not affiliated with FNIRSI.</p>
+      <ThemePicker />
     </div>
   );
 }
@@ -343,17 +344,26 @@ function LimitField({ label, unit, value, fallback, max, onChange }: {
   );
 }
 
-function AppSettings() {
+const THEMES: [Theme, string][] = [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']];
+
+function ThemePicker() {
   const theme = useTheme();
+  return (
+    <div className="theme">
+      <span id="theme-label">Appearance</span>
+      <div className="segments" role="group" aria-labelledby="theme-label">
+        {THEMES.map(([value, label]) => <button key={value} aria-pressed={theme === value} onClick={() => setTheme(value)}>{label}</button>)}
+      </div>
+    </div>
+  );
+}
+
+function AppSettings() {
   const [sound, change] = useState(soundOn);
   return (
     <section>
       <h2>App</h2>
-      <label className="num"><span>Appearance</span>
-        <select value={theme} onChange={(e) => setTheme(e.target.value as Theme)}>
-          <option value="system">Same as system</option><option value="light">Light</option><option value="dark">Dark</option>
-        </select>
-      </label>
+      <ThemePicker />
       <label className="check"><input type="checkbox" checked={sound} onChange={(e) => { setSound(e.target.checked); change(e.target.checked); }} /> Sound when something trips, disconnects or finishes</label>
     </section>
   );

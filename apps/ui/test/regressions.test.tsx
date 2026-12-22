@@ -129,3 +129,10 @@ it('a chosen theme wins over the system theme in the built stylesheet', async ()
   expect(css).toMatch(/\[data-theme="?dark"?\]\{[^}]*--lightningcss-dark:initial/); expect(css).toMatch(/\[data-theme="?light"?\]\{[^}]*--lightningcss-light:initial/);
   const { setTheme } = await import('../src/theme'); setTheme('dark'); expect(document.documentElement.dataset.theme).toBe('dark');
 }, 15000);
+
+it('the theme can be chosen before connecting, and Settings shows the same choice', async () => {
+  await start(true); await act2!(() => S.disconnect(true));
+  const pressed = () => ui.querySelector('.theme [aria-pressed=true]')!.textContent;
+  await click('Dark'); expect([pressed(), document.documentElement.dataset.theme]).toEqual(['Dark', 'dark']);
+  await click('Settings'); expect(pressed()).toBe('Dark'); await click('System'); expect(document.documentElement.dataset.theme).toBe('system');
+}, 15000);
